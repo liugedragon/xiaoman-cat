@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>猫有自己的事 · 小满</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#283c36;--base:#fffdf5ee;--green:#244e42;--peach:#f3c094;--shadow:0 6px 30px #41281521,0 1px 3px #33261811}
+body{margin:0;overflow:hidden;background:#e6ceab;color:var(--ink);font:15px/1.5 system-ui,"Microsoft Yahei",sans-serif;user-select:none}
+#scene{width:100%;height:100%;position:fixed;inset:0;touch-action:none;outline:none;cursor:grab}
+#scene:active{cursor:grabbing}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #cc7145;outline-offset:2px}
+button:hover{background:#f5e9d7}
+button:active{transform:scale(.96)}
+svg{width:22px;height:22px;display:block;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.glass{background:var(--base);border:1px solid #ffffffab;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+header{position:fixed;top:max(19px,env(safe-area-inset-top));left:22px;right:22px;display:flex;align-items:flex-start;gap:10px;justify-content:space-between;pointer-events:none;z-index:3}
+header>*{pointer-events:auto}
+#tag{display:flex;align-items:center;text-align:left;gap:11px;padding:9px 17px 9px 10px;border-radius:40px}
+#tag svg{width:30px;height:30px;stroke-width:1.5}
+.avatar{background:#f7d8b4;color:#8c4d2f;display:grid;place-items:center;width:43px;height:43px;border-radius:50%}
+#catName{font-size:18px;font-weight:720;line-height:1.2}
+#breed{font-size:12px;font-weight:500;margin-left:8px;color:#806e59}
+#status{display:block;font-size:13px;line-height:1.45}
+.options{display:flex;align-items:center;gap:3px;border-radius:30px;padding:5px}
+.options button,#close{height:42px;min-width:42px;display:grid;place-items:center;border-radius:50%}
+button.on,button[aria-pressed=true]{background:var(--green);color:#fff9e9}
+#hud{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:2}
+#tools{pointer-events:auto;display:flex;padding:7px;justify-content:center;gap:4px;border-radius:23px}
+#tools button{display:flex;gap:5px;flex-direction:column;justify-content:center;align-items:center;min-width:65px;height:66px;border-radius:16px;font-size:13px;font-weight:570}
+#tools svg{width:25px;height:25px}
+#tools button:nth-last-child(2){position:relative;margin-left:10px}
+#tools button:nth-last-child(2)::before{content:"";position:absolute;width:1px;height:32px;left:-8px;top:17px;background:#dacfc0}
+#note{padding:8px 18px;border-radius:28px;background:#2c382ed9;color:#fffdf5;font-size:14px;max-width:91vw;text-align:center;box-shadow:0 2px 14px #29190719;transition:opacity .35s;opacity:0}
+#note.show{opacity:1}
+#panel{position:fixed;right:22px;top:97px;width:min(336px,92vw);max-height:calc(100dvh - 120px);z-index:5;border-radius:23px;padding:17px 21px 20px;overflow:auto;user-select:text}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#panel h2,#panel p{margin:0}#panel h2{font-size:19px}#panel p{font-size:13px;line-height:1.75;color:#55665e}
+#panel h3{margin:15px 0 7px;font-size:14px}#panel .line{border-top:1px solid #dbdacf;margin:15px 0 10px}
+#panel input[type=text],#panel select{background:#fffefa;border:1px solid #d4cec3;border-radius:10px;padding:7px 10px;min-width:0;max-width:135px;width:50%;font-size:15px}
+#panel input[type=checkbox]{width:18px;height:18px;accent-color:var(--green)}
+#coats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#coats button{border:1px solid #ded8c9;padding:7px 0;border-radius:12px;font-size:13px}
+#coats i{display:block;margin:0 auto 4px;width:42px;height:15px;border-radius:16px;box-shadow:inset 0 0 0 1px #33291018}
+#trace{font-size:13px;margin-top:9px;line-height:1.8}
+#trace div{border-top:1px dashed #d4d1c6;padding:6px 0}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;font-size:12px;margin:11px 0}
+#stats span{height:5px;background:#e4ddcb;display:block;overflow:hidden;border-radius:5px;margin-top:5px}
+#stats i{display:block;background:var(--green);height:100%;border-radius:5px}
+#fail{position:fixed;top:40%;left:10%;width:80%;text-align:center;background:#fff9ed;padding:26px;border-radius:18px;z-index:10}
+[hidden]{display:none!important}
+@media(max-width:660px){
+header{top:11px;left:9px;right:9px;gap:3px}
+#tag{gap:6px;padding:7px 10px 7px 7px}#catName{font-size:16px}#breed{display:none}#status{font-size:12px}.avatar{width:34px;height:34px}#tag svg{width:25px;height:25px}
+.options{padding:3px;gap:0}.options button{min-width:36px;height:40px}.options button svg{width:19px}
+#tools{display:grid;grid-template-columns:repeat(4,1fr);padding:6px;width:min(350px,94vw);gap:2px;border-radius:20px}
+#tools button{min-width:0;height:52px;gap:2px;font-size:12px;border-radius:13px}#tools svg{width:22px;height:22px}
+#tools button:nth-last-child(2){margin:0}#tools button:nth-last-child(2)::before{display:none}
+#panel{top:75px;right:4vw;max-height:calc(100dvh - 92px)}
+#hud{bottom:max(9px,env(safe-area-inset-bottom));gap:7px}#note{font-size:12px}
+}
+@media(max-height:540px){
+header{top:7px;left:8px;right:8px}#tools{display:flex;width:auto;padding:4px;gap:2px}#tools button{min-width:54px;height:49px;gap:0;font-size:12px}#tools svg{height:21px}
+#hud{bottom:7px;gap:3px}#note{font-size:12px;padding:4px 11px}#panel{top:71px;max-height:calc(100dvh - 79px)}#tools button:nth-last-child(2)::before{display:none}
+}
+</style>
+<body>
+<canvas id="scene" aria-label="小猫的房间。拖动转动镜头，滚轮缩放，点猫抚摸，点地面吸引注意。"></canvas>
+<header>
+<button class="glass" id="tag" title="猫咪档案"><span class="avatar" id="faceIcon"></span><span><span id="catName">小满</span><span id="breed">三花</span><span id="status">在看你</span></span></button>
+<div class="glass options" id="options"></div>
+</header>
+<div id="hud"><div id="note" role="status"></div><div class="glass" id="tools" aria-label="与猫相处"></div></div>
+<aside id="panel" class="glass" hidden>
+<div class="row"><h2>猫咪档案</h2><button id="close" aria-label="关闭">✕</button></div>
+<div class="row"><input id="nameInput" type="text" maxlength="6" aria-label="名字" placeholder="猫咪名字"><select id="trait" aria-label="性格"><option value="curious">好奇心旺盛</option><option value="lazy">慢性子</option><option value="gentle">黏人精</option></select></div>
+<h3>花色</h3><div id="coats"></div>
+<div class="line"></div>
+<label class="row">整活模式<input type="checkbox" id="fun"></label>
+<p>开启后，虚拟贴纸可能触发洗脸或低姿走路。请勿在真猫身上尝试。</p>
+<h3>它现在想干嘛</h3><div id="stats"></div><div id="trace"></div>
+<div class="line"></div>
+<p>点猫摸摸它，点地面引它过去。拖动旋转镜头，滚轮或双指缩放。点碗、球、垫子和砂盆也可以互动。放着不管，它会自己过日子。</p>
+</aside>
+<div id="fail" hidden></div>
+<script>window.addEventListener('error',function(e){var b=document.getElementById('fail');b.hidden=false;b.textContent="画面启动遇到问题。请用启用硬件加速的新版 Edge 或 Chrome 打开。 "+(e.message||"");});</script>
+<script src="vendor/three.min.js"></script>
+<script src="world.js"></script>
+<script src="cat.js"></script>
+<script src="life.js"></script>
+<script src="ui.js"></script>
+</body></html>

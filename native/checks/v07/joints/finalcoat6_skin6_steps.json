@@ -1,0 +1,47 @@
+{
+  "bones": 38,
+  "total": 6466,
+  "walk_frames": 2984,
+  "settled_mm": [
+    0.119,
+    0.128,
+    0.272,
+    0.27
+  ],
+  "flat_support_mm": [
+    0.119,
+    0.138,
+    0.169,
+    0.269,
+    0.277
+  ],
+  "horizontal_step_mm": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.482
+  ],
+  "air_gap_4.5mm": 7,
+  "max_run_frames": 6,
+  "max_gap_mm": 10.057,
+  "min_mm": -0.521,
+  "gaps_by_job": {
+    "box": 1,
+    "water": 6
+  },
+  "runs": [
+    [
+      2936,
+      6,
+      "water",
+      10.057
+    ],
+    [
+      6158,
+      1,
+      "box",
+      7.798
+    ]
+  ]
+}

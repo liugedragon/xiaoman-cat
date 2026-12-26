@@ -1,0 +1,150 @@
+{
+  "base": {
+    "fore": {
+      "lick": 1.695,
+      "remove": 4.524,
+      "groom": 1.647,
+      "sleep": 4.128,
+      "stretch": 6.755,
+      "eat": 0.016,
+      "scoop": 0.041,
+      "dig": 0.061,
+      "pounce": 0.19,
+      "wet": 2.772
+    },
+    "hock": {
+      "lick": 8.281,
+      "remove": 6.874,
+      "groom": 7.434,
+      "sleep": 7.42,
+      "stretch": 4.281,
+      "eat": 0.497,
+      "scoop": 0.003,
+      "dig": 0.014,
+      "pounce": 3.557,
+      "wet": 7.505
+    },
+    "elbow": {
+      "lick": 3.499,
+      "remove": 5.467,
+      "groom": 5.41,
+      "sleep": 9.951,
+      "stretch": 8.428,
+      "eat": 15.998,
+      "scoop": 5.701,
+      "dig": 1.884,
+      "pounce": 15.452,
+      "wet": 4.45
+    },
+    "knee": {
+      "lick": 4.36,
+      "remove": 1.857,
+      "groom": 2.222,
+      "sleep": 4.205,
+      "stretch": 1.486,
+      "eat": 3.211,
+      "scoop": 0.455,
+      "dig": 1.216,
+      "pounce": 5.654,
+      "wet": 3.044
+    },
+    "hip": {
+      "lick": 21.854,
+      "remove": 21.505,
+      "groom": 21.834,
+      "sleep": 21.579,
+      "stretch": 11.691,
+      "eat": 0.056,
+      "scoop": 0.023,
+      "dig": 0.007,
+      "pounce": 0.103,
+      "wet": 21.114
+    },
+    "shoulder": {
+      "lick": 1.248,
+      "remove": 1.295,
+      "groom": 1.116,
+      "sleep": 1.088,
+      "stretch": 1.369,
+      "eat": 1.488,
+      "scoop": 0.562,
+      "dig": 0.68,
+      "pounce": 1.002,
+      "wet": 1.274
+    }
+  },
+  "optimized": {
+    "fore": {
+      "lick": 1.521,
+      "remove": 4.178,
+      "groom": 1.554,
+      "sleep": 3.217,
+      "stretch": 2.725,
+      "eat": 0.0,
+      "scoop": 0.013,
+      "dig": 0.013,
+      "pounce": 0.041,
+      "wet": 2.279
+    },
+    "hock": {
+      "lick": 2.327,
+      "remove": 0.726,
+      "groom": 0.865,
+      "sleep": 2.423,
+      "stretch": 0.331,
+      "eat": 0.0,
+      "scoop": 0.0,
+      "dig": 0.0,
+      "pounce": 0.129,
+      "wet": 0.865
+    },
+    "elbow": {
+      "lick": 0.589,
+      "remove": 0.601,
+      "groom": 0.453,
+      "sleep": 2.835,
+      "stretch": 1.188,
+      "eat": 5.235,
+      "scoop": 0.747,
+      "dig": 0.123,
+      "pounce": 4.914,
+      "wet": 0.478
+    },
+    "knee": {
+      "lick": 0.606,
+      "remove": 0.225,
+      "groom": 0.443,
+      "sleep": 0.486,
+      "stretch": 0.163,
+      "eat": 0.023,
+      "scoop": 0.006,
+      "dig": 0.003,
+      "pounce": 0.217,
+      "wet": 0.587
+    },
+    "hip": {
+      "lick": 3.96,
+      "remove": 3.787,
+      "groom": 6.909,
+      "sleep": 3.197,
+      "stretch": 1.124,
+      "eat": 0.007,
+      "scoop": 0.005,
+      "dig": 0.0,
+      "pounce": 0.012,
+      "wet": 4.453
+    },
+    "shoulder": {
+      "lick": 0.873,
+      "remove": 1.101,
+      "groom": 0.92,
+      "sleep": 0.193,
+      "stretch": 1.069,
+      "eat": 0.349,
+      "scoop": 0.342,
+      "dig": 0.615,
+      "pounce": 0.141,
+      "wet": 0.929
+    }
+  }
+}
