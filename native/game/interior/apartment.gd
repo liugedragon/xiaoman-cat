@@ -5,6 +5,8 @@ const OAK = preload("res://art/oak.jpg")
 const PLASTER = preload("res://art/wall.jpg")
 const WEAVE = preload("res://art/fabric.jpg")
 const WINDOW = preload("res://art/canopy.png")
+const GROUND = preload("res://interior/ground.gdshader")
+var ground_surfaces=[]
 const GLASS = preload("res://interior/rain_glass.gdshader")
 var raining:bool=false
 const LANDING_PAD = Vector3(-2.93,1.1,-3.14)
@@ -18,6 +20,8 @@ var cat_focus:=Vector3.ZERO
 var branch_roost:Node3D
 var branch_materials=[]
 var rain_glass: MeshInstance3D
+var clear_glass: MeshInstance3D
+var dry_mat := ShaderMaterial.new()
 var rain_mat := ShaderMaterial.new()
 var frame_fill := OmniLight3D.new()
 var nook_fill := OmniLight3D.new()
@@ -54,6 +58,7 @@ var sections = []
 var mat_cache = {}
 var mesh_cache = {}
 var day_fraction=0.
+var moonlight=0.
 var backdrop
 var curtain_l
 var dust_mat
@@ -103,7 +108,7 @@ func mapped(tex,index,scale_factor,wash:Color,strength=.45):
 # Close-up furniture uses a fine weave normal and large-scale flecking, projected in
 # world space so the density is constant around curved armrests and pillow corners.
 func upholstery(tint:Color,strength:float):
-	var m=mapped(PLASTER,3,Vector3.ONE*.185,tint*Color(1.26,1.33,1.42),strength)
+	var m=mapped(PLASTER,3,Vector3.ONE*.289,tint*Color(1.29,1.34,1.39),strength)
 	m.roughness=.92
 	m.uv1_triplanar_sharpness=2.5
 	m.rim_enabled=true
@@ -215,33 +220,49 @@ func stem(parent,m,a,b,r):
 	rod.quaternion=Quaternion(Vector3.UP,axis.normalized())
 	return rod
 
+func _ground(jute:bool) -> ShaderMaterial:
+	var m=ShaderMaterial.new()
+	m.shader=GROUND
+	m.set_shader_parameter("jute",jute)
+	m.set_shader_parameter("diffuse",WEAVE if jute else FLOOR)
+	m.set_shader_parameter("relief",NORMALS[3] if jute else NORMALS[0])
+	m.set_shader_parameter("gloss",preload("res://art/floorR.jpg"))
+	m.set_shader_parameter("canopy",WINDOW)
+	ground_surfaces.append(m)
+	return m
+
 func _build_envelope():
-	var planks=mapped(FLOOR,0,Vector3.ONE*.11,Color(1.18,1.22,1.24),.475)
-	planks.roughness_texture=preload("res://art/floorR.jpg")
-	planks.roughness=.86
+	var planks=_ground(false)
 	block(self,planks,Vector3(0,-.103,1.44),Vector3(17,.177,13.22),0.,false)
 	# A hand-bound, woven jute rug with sage double piping.
 	var rug=group(self,"WovenJute")
-	var fabric=mapped(WEAVE,3,Vector3.ONE*.23,Color(1.48,1.39,1.32),.55)
-	fabric.roughness=1.
+	var fabric=_ground(true)
 	block(rug,fabric,Vector3(0,-.008,0),Vector3(4.58,.016,3.15),.009,false)
-	var piping=flat("796945")
+	var piping=flat("887353",.944)
 	for k in [-1,1]:
 		for w in [0.,.055]:
 			block(rug,piping,Vector3((2.193-w)*k,.001,0),Vector3(.013,.004,2.985-w*2.),0.,false)
 			block(rug,piping,Vector3(0,.001,(1.488-w)*k),Vector3(4.39-w*2.,.004,.013),0.,false)
-		block(rug,ivory,Vector3(2.276*k,.001,0),Vector3(.024,.013,3.125),.004,false)
 		var col=MultiMeshInstance3D.new()
 		var tufts=MultiMesh.new()
 		tufts.transform_format=MultiMesh.TRANSFORM_3D
-		var tuft=BoxMesh.new()
-		tuft.size=Vector3(.092,.009,.014)
-		tuft.material=ivory
+		var tuft=CylinderMesh.new()
+		tuft.radial_segments=6
+		tuft.rings=1
+		tuft.top_radius=.00255
+		tuft.bottom_radius=.004
+		tuft.height=.095
+		tuft.material=flat("dbc5a0",.968)
 		tufts.mesh=tuft
-		tufts.instance_count=186
+		tufts.instance_count=558
 		for j in 186:
-			var bas=Basis(Vector3.UP,seedgen.randf_range(-.26,.26)).scaled(Vector3(seedgen.randf_range(.6,1.36),1.,.95))
-			tufts.set_instance_transform(j,Transform3D(bas,Vector3(k*2.317,-.006,(j-92.5)*.0167)))
+			var turn=seedgen.randf_range(-.19,.19)
+			var span=seedgen.randf_range(.78,1.19)
+			for thread in 3:
+				var len_factor=span*(.95+.071*sin(25.36*j+thread*2.41))
+				var bas=Basis(Vector3.UP,turn+(thread-1)*.082)*Basis(Vector3.BACK,-k*PI*.5)*Basis.from_scale(Vector3(1.,len_factor,1.))
+				var offset=Vector3(k*(2.276+.042*len_factor),-.007+.003*cos(5.*thread+3.5*j),(j-92.5)*.0167+.004*(thread-1))
+				tufts.set_instance_transform(j*3+thread,Transform3D(bas,offset))
 		col.multimesh=tufts
 		col.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rug.add_child(col)
@@ -279,13 +300,24 @@ func _build_window():
 	rain_glass=geometry(win,pane,rain_mat,Vector3(0,3.79,-.034),false)
 	rain_glass.name="RainGlass"
 	rain_glass.visible=raining
+	dry_mat.shader=preload("res://interior/clear_pane.gdshader")
+	clear_glass=geometry(win,pane,dry_mat,Vector3(0,3.79,-.034),false)
+	clear_glass.name="ColdGlass"
+	clear_glass.visible=not raining
+	var seal=flat("4b3e2d",.88)
+	var sash=mapped(FLOOR,0,Vector3(.17,.134,.14),Color(.942,.887,.85),.264)
+	sash.roughness=.519
 	for sx in [-4.08,-1.35,1.42,4.08]:
-		block(win,wood,Vector3(sx,3.805,0),Vector3(.129,6.46,.24),.014)
-		block(win,trim,Vector3(sx,3.82,.126),Vector3(.055,6.45,.02))
+		block(win,seal,Vector3(sx,3.805,-.032),Vector3(.161,6.46,.057),.01,false)
+		block(win,sash,Vector3(sx,3.805,0),Vector3(.139,6.46,.24),.012)
+		block(win,trim,Vector3(sx,3.82,.126),Vector3(.081,6.45,.037),.013)
 	for y in [.67,2.44,6.92]:
-		block(win,wood,Vector3(0,y,.005),Vector3(8.25,.112,.226),.013)
-		block(win,trim,Vector3(0,y,.122),Vector3(8.25,.045,.026),.011)
+		block(win,seal,Vector3(0,y,-.032),Vector3(8.25,.142,.053),.008,false)
+		block(win,sash,Vector3(0,y,.005),Vector3(8.25,.124,.226),.013)
+		block(win,trim,Vector3(0,y,.128),Vector3(8.25,.071,.044),.014)
+		block(win,ivory,Vector3(0,y-.045,.108),Vector3(8.25,.022,.039),.009,false)
 	block(win,wood,Vector3(0,.624,.18),Vector3(8.58,.132,.68),.036)
+	block(win,sash,Vector3(0,.561,.446),Vector3(8.48,.042,.12),.016)
 	block(win,dark,Vector3(0,.519,.24),Vector3(8.39,.084,.335),.016)
 	for i in [-1.,1.]:
 		var c=group(win,"Drape",Vector3(3.245 if i>0 else -4.02,0,.994))
@@ -295,6 +327,10 @@ func _build_window():
 		if i<0:curtain_l=c
 	var latch=Vector3(1.42,1.72,.15)
 	block(win,bronze,latch,Vector3(.088,.262,.037),.016)
+	for dir in [-1.,1.]:
+		var stud=latch+Vector3(0,.089*dir,.019)
+		egg(win,bronze,stud,Vector3(.013,.013,.004),false)
+		block(win,seal,stud+Vector3(0,0,.004),Vector3(.021,.0024,.0012),0.,false).rotation.z=dir*.51
 	cylinder(win,bronze,latch+Vector3(0,.071,.059),.032,.032,.116).rotation.x=PI/2
 	block(win,bronze,latch+Vector3(.072,.071,.114),Vector3(.226,.05,.051),.019)
 	plant(self,Vector3(-.793,.691,-4.435),.67)
@@ -669,6 +705,39 @@ func _soft_cushion(parent,m):
 	st.generate_tangents()
 	geometry(parent,st.commit(),m,Vector3.ZERO)
 
+# Woven lap throw. The longitudinal curve follows the seat and its rounded
+# front before falling down the timber fascia. Side edges sag independently.
+func _throw_over(sofa):
+	var cloth=ShaderMaterial.new()
+	cloth.shader=preload("res://interior/coverlet.gdshader")
+	cloth.set_shader_parameter("weave",NORMALS[3])
+	cloth.set_shader_parameter("dye",PLASTER)
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols=80
+	for i in 85:
+		var v=i/84.
+		var lean=clampf((v-.435)/.217,0.,1.)*PI*.5
+		var fall=maxf(.0,(v-.652)/.348)
+		var z=.195+minf(v,.435)*2.62+.26*sin(lean)+.082*fall
+		var y=1.584-.245*(1.-cos(lean))-.951*fall
+		for j in cols:
+			var t=float(j)/(cols-1)
+			var fold=sin(t*18.+.72*cos(v*5.))+.41*cos(t*39.+v*6.1)+.23*sin(t*53.-v*4.)
+			var height=.012+.021*fold+.009*sin(t*9.+v*3.)+.004*sin(t*123.-v*16.)
+			var x=.64+t*1.36-.27*v+.053*sin(4.6*v)+.046*fall*(t-.5)
+			# Apply the wrinkles along the rolled edge's normal. The minimum
+			# radius stays clear of the cushion even at a deep fold.
+			var p=Vector3(x,y+height*cos(lean)+.098*fall*(t-.44)+.038*fall*sin(5.*t),z+height*sin(lean)*1.09)
+			st.set_uv(Vector2(t,v))
+			st.add_vertex(p)
+			if i>0 and j>0:
+				var a=i*cols+j
+				for index in [a-cols-1,a-1,a,a-cols-1,a,a-cols]:st.add_index(index)
+	st.generate_normals()
+	st.generate_tangents()
+	geometry(sofa,st.commit(),cloth,Vector3.ZERO)
+
 func _build_couch():
 	var sofa=group(self,"LinenSettee",Vector3(5.99,0,1.54))
 	sofa.rotation.y=-PI/2
@@ -678,13 +747,21 @@ func _build_couch():
 	block(sofa,wood,Vector3(0,.429,0),Vector3(6.83,.216,2.89),.075)
 	block(sofa,linen,Vector3(0,.78,0),Vector3(6.92,.63,2.99),.163)
 	block(sofa,linen,Vector3(0,1.75,-1.196),Vector3(6.9,2.685,.776),.276)
+	var seam=mapped(PLASTER,3,Vector3.ONE*.36,Color("a2b49e"),.36)
+	_throw_over(sofa)
 	for s in [-1.,1.]:
 		block(sofa,linen,Vector3(3.19*s,1.308,.18),Vector3(.579,1.4,2.651),.22)
 		block(sofa,linen,Vector3(1.44*s,1.262,.413),Vector3(2.88,.555,2.248),.198)
 		block(sofa,linen,Vector3(1.44*s,2.18,-.596),Vector3(2.874,1.684,.667),.245).rotation.x=-.18
+		block(sofa,seam,Vector3(1.44*s,1.361,1.522),Vector3(2.48,.029,.032),.012,false)
+		var stitch=group(sofa,"UpholsteryBack",Vector3(1.44*s,2.18,-.596))
+		stitch.rotation.x=-.18
+		block(stitch,seam,Vector3(0,.737,.291),Vector3(2.473,.037,.038),.016,false)
+		for x in [-.667,.0,.667]:
+			egg(stitch,seam,Vector3(x,.107,.326),Vector3(.059,.059,.029),false)
 		var pillow=group(sofa,"Pillow",Vector3(2.1*s,2.026,.14))
 		pillow.rotation=Vector3(-.35,.28*-s,.28*-s)
-		var fabric=upholstery(Color("b9764d") if s<0 else Color("efe5cf"),.62)
+		var fabric=upholstery(Color("ba764d") if s<0 else Color("efe5cf"),.62)
 		_soft_cushion(pillow,fabric)
 	for sx in [-1.,1.]:
 		for sz in [-1.,1.]:
@@ -741,21 +818,21 @@ func _build_lighting():
 	world.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	world.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	world.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	world.tonemap_exposure=1.004
+	world.tonemap_exposure=1.023
 	world.tonemap_white=5.3
 	world.ssao_enabled=true
-	world.ssao_radius=.54
-	world.ssao_intensity=3.36
-	world.ssao_light_affect=.78
-	world.ssao_detail=1.44
-	world.ssao_sharpness=.77
+	world.ssao_radius=.419
+	world.ssao_intensity=3.52
+	world.ssao_light_affect=.66
+	world.ssao_detail=1.22
+	world.ssao_sharpness=.71
 	world.glow_enabled=true
 	world.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	world.glow_intensity=.39
 	world.glow_hdr_threshold=1.65
 	world.adjustment_enabled=true
-	world.adjustment_contrast=1.022
-	world.adjustment_saturation=.916
+	world.adjustment_contrast=1.056
+	world.adjustment_saturation=.962
 	warm_sun.name="Sunlight"
 	add_child(warm_sun)
 	warm_sun.shadow_enabled=true
@@ -763,24 +840,24 @@ func _build_lighting():
 	warm_sun.directional_shadow_blend_splits=true
 	warm_sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	warm_sun.shadow_bias=.018
-	warm_sun.shadow_normal_bias=.75
-	warm_sun.light_angular_distance=1.31
+	warm_sun.shadow_normal_bias=.53
+	warm_sun.light_angular_distance=1.48
 	sky_light.name="Bounce"
 	add_child(sky_light)
-	sky_light.rotation_degrees=Vector3(-24.,34.,0.)
+	sky_light.rotation_degrees=Vector3(-29.,39.,0.)
 	porch.position=Vector3(-2.34,3.09,3.267)
-	porch.light_color=Color("ffd19b")
+	porch.light_color=Color("ffe1b9")
 	porch.omni_range=7.8
 	add_child(porch)
 	frame_fill.position=Vector3(-2.26,3.84,-4.105)
 	frame_fill.omni_range=8.04
-	frame_fill.light_color=Color("d1dff6")
+	frame_fill.light_color=Color("c8def7")
 	frame_fill.omni_attenuation=1.34
 	add_child(frame_fill)
 	nook_fill.position=Vector3(-5.75,3.6,-1.18)
 	nook_fill.omni_range=6.65
 	nook_fill.omni_attenuation=1.17
-	nook_fill.light_color=Color("ffdaa8")
+	nook_fill.light_color=Color("b4c9ef")
 	add_child(nook_fill)
 
 func set_rain(enabled:bool):
@@ -788,6 +865,7 @@ func set_rain(enabled:bool):
 	if rain_glass:
 		for m in branch_materials:m.set_shader_parameter("damp",1. if enabled else 0.)
 		rain_glass.visible=enabled
+		clear_glass.visible=not enabled
 		set_day(day_hour)
 
 func set_day(hour:float):
@@ -798,38 +876,48 @@ func set_day(hour:float):
 	var hue=smoothstep(7.,11.7,day_hour)*(1.-smoothstep(14.,18.2,day_hour))
 	day_fraction=day*(.58 if raining else 1.)
 	if dust_mat:dust_mat.set_shader_parameter("light_energy",day*(.065 if raining else .65))
+	moonlight=(1.-smoothstep(.0,.46,day))*(.38 if raining else 1.)
 	var azimuth=lerpf(-38.,5.,clampf((day_hour-6.0)/12.,0.,1.))
 	var dir=Vector3(tan(deg_to_rad(azimuth)),.49+hue*.48,-1.).normalized()
+	# Reuse the directional shadow map after dark. Its cool light reaches
+	# through the panes and dapples the rug without a second shadow pass.
+	dir=dir.slerp(Vector3(.35,.81,-1.).normalized(),1.-smoothstep(.02,.39,day))
 	warm_sun.basis=Basis.looking_at(-dir,Vector3.UP)
-	warm_sun.light_color=Color("ffba78").lerp(Color("ffedd1"),hue)
-	warm_sun.light_energy=day*1.86
-	world.ambient_light_color=Color("9aa6ca").lerp(Color("f6f7ff"),day)
-	world.ambient_light_energy=lerpf(.289,.446,day)
-	sky_light.light_color=Color("fdd3b3").lerp(Color("fff3dc"),day)
-	sky_light.light_energy=.331+day*.078
-	lamp.light_energy=.201+1.87*(1.-day)
-	porch.light_energy=.12+2.18*(1.-day)
-	shade_mat.emission_energy_multiplier=.39+1.48*(1.-day)
+	var sun_tint=Color("ffb974").lerp(Color("fff2df"),minf(1.,hue*1.24))
+	warm_sun.light_color=Color("9abcf6").lerp(sun_tint,smoothstep(.015,.50,day))
+	for m in ground_surfaces:
+		m.set_shader_parameter("beam",Vector3(-dir.x/dir.y,-dir.z/dir.y,0. if raining else day))
+	warm_sun.light_energy=day*1.48+moonlight*.46
+	world.ambient_light_color=Color("a3b3db").lerp(Color("e2ecfc"),day)
+	world.ambient_light_energy=lerpf(.252,.404,day)
+	sky_light.light_color=Color("ddd9e4").lerp(Color("fffbf2"),day)
+	sky_light.light_energy=.212+day*.218
+	lamp.light_energy=.164+2.47*(1.-day)
+	porch.light_energy=.104+1.19*(1.-day)
+	shade_mat.emission_energy_multiplier=.32+2.1*(1.-day)
 	outside.set_shader_parameter("daylight",day)
 	outside.set_shader_parameter("gold",(1.-hue)*day)
-	frame_fill.light_energy=.415*day+.251*(1.-day)
-	nook_fill.light_energy=.211*day+1.53*(1.-day)
+	dry_mat.set_shader_parameter("day",day)
+	dry_mat.set_shader_parameter("lamp_at",lamp.global_position)
+	dry_mat.set_shader_parameter("fill_at",porch.global_position)
+	frame_fill.light_energy=.66*day+.861*(1.-day)
+	nook_fill.light_energy=.203*day+1.22*(1.-day)
 	rain_mat.set_shader_parameter("daylight",day)
 	if raining:
 		# Diffuse overcast sky, cool bounce from the dark garden, a warm interior pool.
-		warm_sun.light_energy=day*.29
+		warm_sun.light_energy=day*.183+.055*(1.-day)
 		warm_sun.light_angular_distance=4.08
 		warm_sun.light_color=Color("b7cced")
 		world.ambient_light_color=Color("8da5cd").lerp(Color("c9def7"),day)
-		world.ambient_light_energy=lerpf(.291,.576,day)
-		sky_light.light_color=Color("ffead2")
-		sky_light.light_energy=.274+day*.132
+		world.ambient_light_energy=lerpf(.233,.51,day)
+		sky_light.light_color=Color("f9eee7")
+		sky_light.light_energy=.235+day*.171
 		frame_fill.light_energy=day*1.371+.192
 		lamp.light_energy=1.30+(1.-day)*.91
 		porch.light_energy=.59+(1.-day)*1.25
 		shade_mat.emission_energy_multiplier=.972+.938*(1.-day)
 	else:
-		warm_sun.light_angular_distance=1.31
+		warm_sun.light_angular_distance=lerpf(2.21,1.48,day)
 	for fabric in drape_materials:
 		fabric.set_shader_parameter("transmitted",Color("a2b7cb") if raining else Color("f3dfbd"))
 
@@ -871,6 +959,7 @@ shader_type spatial;
 render_mode blend_mix, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float density;
 uniform vec4 cushion=vec4(0.);
+uniform float contact=0.;
 varying vec3 absolute_position;
 varying float weight_on_cloth;
 void vertex(){
@@ -894,7 +983,8 @@ void fragment(){
 	vec2 p=(UV-0.5)*2.;
 	float weight=max(0.,1.-dot(p,p));
 	ALBEDO=vec3(.013,.007,.002);
-	ALPHA=density*weight*weight*weight_on_cloth;
+	float paw=mix(weight*weight,pow(weight,1.46),contact);
+	ALPHA=clamp(density*paw*weight_on_cloth,0.,.98);
 }
 """
 	shadow_mesh=QuadMesh.new()
@@ -902,10 +992,11 @@ void fragment(){
 	var moving_surface=shadow_mesh.duplicate()
 	moving_surface.subdivide_width=32
 	moving_surface.subdivide_depth=32
-	for i in 7:
+	for i in 13:
 		var blot=soft_patch(self,Vector3.ZERO,Vector2.ONE,0.)
 		blot.mesh=moving_surface
 		blot.extra_cull_margin=.2
+		if i>=2:blot.material_override.set_shader_parameter("contact",1.)
 		contact_patches.append(blot)
 	for spot in [[-5.64,-2.82,2.4,2.4,.57],[3.71,-3.73,5.62,2.51,.52],[5.99,1.54,4.72,9.5,.65],[-5.97,1.16,3.56,3.4,.38],[-3.75,6.14,3.34,3.34,.51],[4.1,6.95,5.6,3.3,.55],[.84,-3.78,1.98,1.25,.41],[-6.31,-4.06,2.56,1.45,.34]]:
 		soft_patch(self,Vector3(spot[0],-.011,spot[1]),Vector2(spot[2],spot[3]),spot[4])
@@ -925,16 +1016,25 @@ func soft_patch(parent,p,sizes,density):
 
 func _patch(i:int,cat,local_p:Vector3,w:float,l:float,d:float):
 	var sh=contact_patches[i]
+	if d<.008:
+		sh.hide()
+		return
 	var p=to_local(cat.to_global(local_p))
 	var deck=absf(p.x-LANDING_PAD.x)<.95 and absf(p.z-LANDING_PAD.z)<.94
 	var bed=bed_anchor.z>0. and absf(p.x-bed_anchor.x)<bed_anchor.z*.78 and absf(p.z-bed_anchor.y)<bed_anchor.w*.683
-	var surface=1.1 if deck else (.115 if bed else 0.)
+	var rug_distance=maxf(absf(p.x)-2.29,absf(p.z)-1.575)
+	var base=-.0145*smoothstep(.06,.15,rug_distance)
+	var surface=1.1 if deck else (.115 if bed else base)
 	sh.material_override.set_shader_parameter("cushion",bed_anchor if bed else Vector4.ZERO)
 	if bed:
 		d*=.42 if i in [0,1,6] else .78
 	var relative=p.y-surface
 	d*=clampf(1.-maxf(0.,relative)*2.41,0.,1.)
 	if relative<-.17:d=0.
+	if d<.008:
+		sh.hide()
+		return
+	sh.show()
 	if deck:
 		w=minf(w,maxf(.007,2.53*(.95-absf(p.x-LANDING_PAD.x))))
 		l=minf(l,maxf(.007,2.53*(.94-absf(p.z-LANDING_PAD.z))))
@@ -947,6 +1047,12 @@ func _patch(i:int,cat,local_p:Vector3,w:float,l:float,d:float):
 func set_contact(cat:Node3D):
 	if not is_instance_valid(cat) or contact_patches.is_empty():return
 	cat_focus=to_local(cat.global_position)
+	var ball=cat.room_items.get("ball")
+	var ball_shadow=Vector4.ZERO
+	if is_instance_valid(ball):
+		var p=to_local(ball.global_position)
+		ball_shadow=Vector4(p.x,p.z,1.-smoothstep(.127,.301,p.y),0.)
+	for m in ground_surfaces:m.set_shader_parameter("ball_contact",ball_shadow)
 	var bed=cat.room_items.get("bed")
 	if is_instance_valid(bed):
 		var mid=to_local(bed.global_position)
@@ -956,16 +1062,24 @@ func set_contact(cat:Node3D):
 	var nap=cat.lying
 	var low=cat.crouch
 	var opacity=1.
-	_patch(0,cat,Vector3(0.,0.,-.072),1.26,2.29-.54*sit,opacity*(.38+.056*low+.13*nap))
-	_patch(1,cat,Vector3(0.,0.,-.418+sit*.191),.911,1.08,opacity*(.12+.55*sit+.48*nap))
+	_patch(0,cat,Vector3(0.,0.,-.072),1.31,2.42-.58*sit,opacity*(.416+.082*low+.21*nap))
+	_patch(1,cat,Vector3(0.,0.,-.418+sit*.191),.986,1.16,opacity*(.16+.579*sit+.51*nap))
 	for i in 2:
 		var foot=cat.front_paws[i]
 		# Place the centre of the contact shadow under the loaded paw,
 		# clear the wood when lifting, and include the four short toes.
 		var heel=cat.hind_paws[i]
-		_patch(2+i,cat,Vector3(foot.x,0,foot.z+.044),.389,.423,opacity*.90*(1.-smoothstep(.072,.187,foot.y)))
-		_patch(4+i,cat,Vector3(heel.x,0,heel.z+.036),.375,.405,opacity*.867*(1.-smoothstep(.075,.179,heel.y)))
-	_patch(6,cat,Vector3(.51,0,-.28),.49,1.31,.31*(1.-cat.gait)*opacity)
+		_patch(2+i,cat,Vector3(foot.x,0,foot.z+.052),.387,.407,opacity*.996*(1.-smoothstep(.072,.185,foot.y)))
+		_patch(4+i,cat,Vector3(heel.x,0,heel.z+.047),.355,.395,opacity*.966*(1.-smoothstep(.075,.181,heel.y)))
+	# Trace the live tail from the 13 actual deform bones. Its shadow
+	# disappears with height even if the cat is sitting on the window seat.
+	for i in 7:
+		var index=23+2*i
+		var p=cat.rig.get_bone_pose(index)*cat.rest[index][0]
+		var hover=.072-.018*i/6.
+		var falloff=1.-smoothstep(.0,.183,p.y-hover)
+		var diameter=.356-.055*i/6.
+		_patch(6+i,cat,p,diameter,diameter,falloff*.68)
 
 func _dust():
 	var m=ShaderMaterial.new()

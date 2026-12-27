@@ -72,6 +72,37 @@ Thumbs.db
 /native/checks/v07/ears/*
 !/native/checks/v07/ears/b_sheet.png
 
+# v0.8 — retain the measured comparisons and their evidence, not test saves.
+!/native/checks/v08/
+/native/checks/v08/*
+!/native/checks/v08/touch.log
+!/native/checks/v08/release.log
+!/native/checks/v08/portrait/
+/native/checks/v08/portrait/*
+!/native/checks/v08/portrait/眼部与表情复核.md
+!/native/checks/v08/portrait/comparison.png
+!/native/checks/v08/portrait/all_sheet.png
+!/native/checks/v08/portrait/*_tests.log
+!/native/checks/v08/gait/
+/native/checks/v08/gait/*
+!/native/checks/v08/gait/步态与起跳.md
+!/native/checks/v08/gait/before60_8_summary.json
+!/native/checks/v08/gait/roll60_8_summary.json
+!/native/checks/v08/gait/before60_motion.json
+!/native/checks/v08/gait/roll60_motion.json
+!/native/checks/v08/gait/window_roll.log
+!/native/checks/v08/gait/paw_roll.log
+!/native/checks/v08/interior/
+/native/checks/v08/interior/*
+!/native/checks/v08/interior/室内复核.md
+!/native/checks/v08/interior/室内前后对比.png
+!/native/checks/v08/interior/old_sheet.png
+!/native/checks/v08/interior/final_sheet.png
+!/native/checks/v08/interior/room_old.json
+!/native/checks/v08/interior/room_new.json
+!/native/checks/v08/interior/final.json
+!/native/checks/v08/interior/strict.log
+
 # Native executables, videos and installers are distributed via Releases
 /release/*
 !/release/v0.7/
@@ -86,6 +117,18 @@ Thumbs.db
 !/release/v0.7/review/29_nose.png
 !/release/v0.7/review/32_low.png
 !/release/v0.7/review/34_profile.png
+!/release/v0.8/
+/release/v0.8/*
+!/release/v0.8/开始游戏.txt
+!/release/v0.8/三个瞬间.png
+!/release/v0.8/review/
+/release/v0.8/review/*
+!/release/v0.8/review/01_home.png
+!/release/v0.8/review/02_profile.png
+!/release/v0.8/review/27_hiss.png
+!/release/v0.8/review/37_cheek.png
+!/release/v0.8/review/38_chin.png
+!/release/v0.8/review/39_night.png
 *.exe
 *.pck
 *.avi

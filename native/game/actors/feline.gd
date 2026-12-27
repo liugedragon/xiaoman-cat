@@ -16,6 +16,7 @@ var rig:=Skeleton3D.new()
 var skull:=Node3D.new()
 var note=preload("res://actors/sticker.gd").new()
 var paper_motion=preload("res://actors/paper_motion.gd").new()
+var touch=preload("res://actors/stroking.gd").new()
 var fur:MeshInstance3D
 var tongue:MeshInstance3D
 var timer=0.0
@@ -391,6 +392,12 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 	chest.z-=.134*comfort.knead
 	hip+=paper_motion.hip
 	chest+=paper_motion.shoulder
+	var rub=touch.pressure if pet else 0.
+	if pet:
+		hip.y+=.081*touch.haunch
+		chest.x+=.038*touch.cheek-.046*touch.paw
+		chest.y+=.028*touch.chin-.026*touch.spine
+		chest.z+=.023*touch.crown
 	# A threat display shifts load onto the folded hind legs. The head
 	# draws back between elevated shoulders before the breath comes out.
 	var brace=_stiffness*(1.-sit)
@@ -415,6 +422,8 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 	head.z+=.057*extend
 	head.y+=.023*extend
 	head+=paper_motion.skull
+	if pet:
+		head+=Vector3(.066*touch.cheek,.016*touch.chin-.059*touch.crown-.061*absf(touch.paw),.022*touch.chin)
 	head+=Vector3(.007*sin(t*15.3),.028,.045)*hiss_open
 	head+=Vector3(.019*_brace_side,-.058-.023*brace,-.04)*_stiffness
 	if jump.active:
@@ -434,12 +443,15 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 	close=maxf(close,paper_motion.eyes)
 	if active_style==8:close=maxf(close,.148+.049*sin(timer*2.17))
 	close=maxf(close,.682*hiss_open)
+	if pet and rub>.0:close=lerpf(close,clampf(.994-.68*touch.tickle-.36*touch.tail-.7*absf(touch.paw),.19,1.),rub)
 	var yaw_target=look+.046*sin(timer*.91)
 	if wash or try_paw:yaw_target=.19*side
 	if resting:yaw_target=-.29+.058*sin(timer*.44)
 	if lure:yaw_target=clampf(atan2(lure_local.x,maxf(.075,lure_local.z-.59))*.81,-.83,.83)
 	if action=="notice":yaw_target=.82*sin(minf(PI,t*1.57))
-	if pet:yaw_target=.204*sin(t*3.4)
+	if action in ["sit","idle","alert","notice"] and touch.attention>.001:
+		yaw_target=yaw_target*(1.-.48*touch.attention)+.344*touch.gaze.x*touch.attention
+	if pet:yaw_target=lerpf(.204*sin(t*3.4),.317*touch.cheek+.565*touch.turn+.037*sin(t*4.16),rub)
 	if action=="bird_watch":yaw_target=comfort.bird_yaw
 	if action=="knead":yaw_target=-.056*comfort.weight_side
 	var turn_limit=.83
@@ -454,7 +466,8 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 	if wash:target_angle=.41+.093*nod-.18*reach
 	if dig or scoop:target_angle=.47
 	if action=="alert":target_angle=-.14
-	if pet:target_angle=-.29
+	if action in ["sit","idle","alert","notice"]:target_angle-=.218*touch.gaze.y*touch.attention
+	if pet:target_angle=lerpf(-.29,.117*touch.crown-.45*touch.chin-.099*touch.spine-.085+.71*absf(touch.paw),rub)
 	if action=="knead":target_angle=.18+.15*comfort.nod
 	if action=="bird_watch":target_angle=comfort.bird_pitch
 	if jump.active:target_angle=jump.eye_pitch
@@ -462,7 +475,8 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 	if flick:target_angle=.082+.31*note.tongue+.182*note.extension-.104*note.effort
 	target_angle-=.354*hiss_open
 	pitch=lerpf(pitch,target_angle+.017*sin(timer*1.61)+paper_motion.pitch,1.-exp(-dt*35.) if flick else settle)
-	tilt=lerpf(tilt,(.34*sin(t*2.2) if pet else .029*sin(timer*1.34))-.111*reach*side-.048*_turn_rate+paper_motion.roll,settle)
+	var nuzzle=lerpf(.34*sin(t*2.2),-.347*touch.cheek+.065*sin(t*3.7),rub)
+	tilt=lerpf(tilt,(nuzzle if pet else .029*sin(timer*1.34))-.111*reach*side-.048*_turn_rate+paper_motion.roll,settle)
 	var rot=Basis.from_euler(Vector3(pitch,head_yaw,tilt))
 	spine.sample(self,rot,yaw_target,dt,flick or wash or jump.active)
 	mid+=spine.waist
@@ -505,7 +519,8 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 		m.set_shader_parameter("eyelid",smoothstep(.09,.85,close))
 		m.set_shader_parameter("snarl",hiss_open)
 		m.set_shader_parameter("head_frame",rot)
-	gaze=gaze.lerp(Vector2(.069*sin(timer*.91)+.27*yaw_target,.047-.18*dive-.12*_lure_focus),ease)
+	var follow_cursor=touch.gaze*Vector2(.144,.13) if action in ["sit","idle","alert","notice"] else Vector2.ZERO
+	gaze=gaze.lerp(Vector2(.069*sin(timer*.91)+.27*yaw_target,.047-.18*dive-.12*_lure_focus)+follow_cursor,ease)
 	if action=="bird_watch":
 		gaze+=Vector2(comfort.follow.x-head_yaw,pitch-comfort.follow.y)*.38
 		gaze=gaze.clamp(Vector2(-.36,-.275),Vector2(.36,.275))
@@ -516,6 +531,7 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 		angle+=.31*lying+.13*crouch
 		angle+=comfort.ears+.061*s*comfort.bird_yaw*comfort.bird+.077*jump.airborne
 		angle+=paper_motion.ear if s==side else paper_motion.opposite
+		if pet:angle+=maxf(.0,s*touch.ear)*(.214+.171*sin(t*18.))+.19*touch.tickle
 		var org=head+rot*(rest[5+j][0]-rest[4][0])
 		var fold=pinned_ears
 		# Roll back the entire pinna on its cartilage pivot. The tip then
@@ -590,6 +606,10 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 		if not scoop and _dig_weight<=.001 and s==side:foot=safe_foot(foot)
 		if comfort.knead>.001:foot=comfort.paw(j,s,foot)
 		if jump.active:foot=jump.front(s,foot)
+		var tuck_paw=maxf(0.,s*touch.paw) if pet else 0.
+		if tuck_paw>.001:
+			foot+=Vector3(.013*s,.105,-.068)*tuck_paw
+			foot=safe_foot(foot)
 		foot=pads.contact(self,j,foot,s==side and (arm_lift>.01 or bat or strike or grab),_dig_weight>.001 or (scoop and s==side))
 		# When a raised paw is interrupted it may pass the face while the
 		# skull turns away. Use the same local eye/muzzle exclusion volume.
@@ -611,7 +631,7 @@ func pose(action:String,t:float,speed:float,look:float,dt:float):
 			foot+=rot.z*(maxf(0.,.417-q.z)*span)
 		front_paws[j]=foot
 		root+=shoulders.solve(self,j,foot,.523+advance,arm_lift,pace,dt)
-		var digit_roll=flight_pitch(foot,ph,j)
+		var digit_roll=flight_pitch(foot,ph,j)+.205*tuck_paw
 		var pad_rotation=Basis(Vector3.RIGHT,digit_roll-.82*arm_lift+.38*comfort.up[j]+.56*jump.front_extension)
 		if s==side and flick:
 			pad_rotation=Basis.IDENTITY.slerp(rot*Basis.from_euler(Vector3(-1.11-.81*reach,-side*.20,-side*.107)),lift)
@@ -722,6 +742,9 @@ func _pose_tail(hip:Vector3,dt:float):
 		target.y+=jump.tail_pitch*(.89+.28*u)
 		target.x+=comfort.tail(timer)*u*u*u
 		if paper_motion.active:target+=paper_motion.tail(u)
+		if _last_action=="lean":
+			target.y+=touch.haunch*(1.18-.48*u)
+			target.x+=(touch.tail*.52+touch.tickle)*sin(timer*12.-2.9*u)*u*u
 		var previous=_tail_dir[k] if _tail_dir[k].length_squared()>.05 else target
 		var progress=1.-exp(-dt*lerpf(19.,5.,u))
 		var tangent=previous.lerp(target,progress).normalized()

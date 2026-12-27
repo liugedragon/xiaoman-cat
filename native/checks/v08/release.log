@@ -1,0 +1,57 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.351 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4060 Laptop GPU
+
+FRAME 01_home  sit  (1440, 900)  0
+FRAME 00_plain  sit  (1440, 900)  0
+FRAME 02_profile  sit  (1440, 900)  0
+FRAME 03_face  lick  (1440, 900)  0
+FRAME 15_loop  reach  (1440, 900)  0
+FRAME 04_back  crawl  (1440, 900)  0
+FRAME 05_water  scoop  (1440, 900)  0
+FRAME 06_feed  eat  (1440, 900)  0
+FRAME 07_sleep  sleep  (1440, 900)  0
+FRAME 08_near  notice  (1440, 900)  0
+FRAME 09_book  notice  (1440, 900)  0
+FRAME 10_options  notice  (1440, 900)  0
+FRAME style1  alert  (1440, 900)  0
+FRAME style2  alert  (1440, 900)  0
+FRAME style3  alert  (1440, 900)  0
+FRAME style4  alert  (1440, 900)  0
+FRAME style5  alert  (1440, 900)  0
+FRAME style6  alert  (1440, 900)  0
+FRAME style7  alert  (1440, 900)  0
+FRAME 20_public_wash  lick  (1440, 900)  0
+FRAME 11_film  lean  (1440, 900)  0
+FRAME 12_box  box  (1440, 900)  0
+FRAME 13_dig  dig  (1440, 900)  0
+Ball test true position (0.114357, 0.122, 0.772915)
+FRAME 14_hidden  lick  (1440, 900)  0
+FRAME 16_rain  alert  (1440, 900)  0
+FRAME 17_lure  creep_lure  (1440, 900)  0
+FRAME 18_catch  hold_lure  (1440, 900)  0
+FRAME 19_search  groom  (1440, 900)  0
+Catch count 1
+FRAME 21_leap  jump_up  (1440, 900)  0
+FRAME 22_roost  bird_watch  (1440, 900)  0
+FRAME 23_drizzle  bird_watch  (1440, 900)  0
+FRAME 24_knead  knead  (1440, 900)  0
+FRAME 25_tom_profile  sit  (1440, 900)  0
+FRAME 26_tom  sit  (1440, 900)  0
+FRAME 27_hiss  hiss  (1440, 900)  0
+FRAME 28_place  notice  (1440, 900)  0
+Free click true at nose
+FRAME 29_nose  paper_sneeze  (1440, 900)  0
+FRAME 30_light  track_lure  (1440, 900)  0
+Light touches 1
+FRAME 31_empty  seek_lure  (1440, 900)  0
+FRAME 32_low  hiss  (1440, 900)  0
+FRAME 33_mesh  hiss  (1440, 900)  0
+FRAME 34_profile  hiss  (1440, 900)  0
+FRAME 35_rest  sit  (1440, 900)  0
+FRAME 36_seated  hiss  (1440, 900)  0
+Stroke true cheek purr 0.74126542473716
+FRAME 37_cheek  lean  (1440, 900)  0
+FRAME 38_chin  lean  (1440, 900)  0
+FRAME 39_night  walk  (1440, 900)  0
+FRAME 40_coats  walk  (1440, 900)  0
+END QA

@@ -241,6 +241,45 @@ func run(h):
 	step(h,15)
 	check_lens(h,.07,-.035,3.61)
 	await snap(h,"36_seated")
+	step(h,90)
+	h.life._place(Vector2.ZERO)
+	h.life._switch("sit",60.)
+	h.cat.rotation.y=0.
+	h.cam.reset_cam()
+	h.cam.goal_yaw=.12
+	h.cam.goal_distance=3.74
+	h.cam.goal_elevation=.125
+	h.life.state.hour=10.4
+	h.room.set_day(10.4)
+	h.hud.show()
+	step(h,55)
+	var hand=h.cam.unproject_position(h.cat.skull.to_global(Vector3(.148,-.076,.18)))
+	var success=h.cat.touch.press(h.life,h.cam,hand)
+	for j in 44:
+		var p=h.cat.skull.to_global(Vector3(.15+.028*sin(j*.26),-.064+.028*cos(j*.26),.161))
+		h.cat.touch.move_pointer(h.cam.unproject_position(p))
+		step(h,1)
+	print("Stroke ",success," ",h.cat.touch.zone," purr ",h.cat.touch.purr)
+	await snap(h,"37_cheek")
+	h.end_touch(true)
+	step(h,54)
+	h.hud.set_coat(0)
+	h.life._switch("sit",60.)
+	step(h,48)
+	hand=h.cam.unproject_position(h.cat.skull.to_global(Vector3(.01,-.232,.177)))
+	h.cat.touch.press(h.life,h.cam,hand)
+	step(h,36)
+	await snap(h,"38_chin")
+	h.end_touch(true)
+	h.life.state.hour=21.6
+	h.room.set_day(21.6)
+	h.cam.goal_distance=4.23
+	h.cam.goal_yaw=-.56
+	step(h,107)
+	await snap(h,"39_night")
+	h.hud.open_page("profile")
+	step(h,33)
+	await snap(h,"40_coats")
 	print("END QA")
 
 func check_lens(h,yaw,pitch,dist):

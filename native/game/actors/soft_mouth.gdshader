@@ -35,14 +35,15 @@ void fragment(){
 		vec2 sample_uv=(vec2(218.,277.)+vec2(41.,48.)*UV)/vec2(578.,815.);
 		vec3 tissue=texture(palate_map,sample_uv).rgb;
 		float tone=clamp(dot(tissue,vec3(.41,.47,.12))*2.31,.08,.42);
-		tint*=.842+.64*tone+.093*grain;
-		gloss=.37+.08*grain;
+		float recess=1.-smoothstep(.13,.72,UV.y);
+		tint*=(.806+.667*tone+.139*grain)*(1.-.19*recess);
+		gloss=.305+.118*grain+.115*recess;
 	}
-	if(enamel>.0)gloss=.315+.048*UV.y;
-	if(lip>.0)gloss=.284+.071*grain;
+	if(enamel>.0)gloss=.257+.016*grain;
+	if(lip>.0)gloss=.239+.114*grain;
 	if(!FRONT_FACING)NORMAL=-NORMAL;
 	ALBEDO=tint;
-	SPECULAR=mix(.28,.33,enamel)*(1.-lingual*(1.-smoothstep(.41,.88,UV.y)));
+	SPECULAR=mix(.293,.43,enamel)*(1.-lingual*(1.-smoothstep(.41,.88,UV.y)));
 	ROUGHNESS=gloss;
 	EMISSION=tint*mix(.191,.214,enamel);
 	BACKLIGHT=tint*mix(.085,.022,enamel);

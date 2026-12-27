@@ -13,6 +13,7 @@ var life=Life.new()
 var cam=Lens.new()
 var hud=Controls.new()
 var sound=Sound.new()
+var breathing=AudioStreamPlayer.new()
 var details=preload("res://actors/details.gd").new()
 var frozen=false
 var showing=false
@@ -39,6 +40,9 @@ func _ready():
 	get_window().min_size=Vector2i(960,600)
 	for item in [room,cat,props,sound,cam,life,teaser,spot,hud]:
 		add_child(item)
+	breathing.stream=preload("res://fx/soft_purr.res")
+	breathing.volume_db=-80.
+	add_child(breathing)
 	props.items["perch"]=room.perch
 	props.items["bird"]=room.bird
 	life.setup(cat,props.items)
@@ -46,6 +50,7 @@ func _ready():
 	room.bird_chirp.connect(func():_cue("bird"))
 	life.cue.connect(_cue)
 	hud.setup(life)
+	cat.touch.discovered.connect(hud.note_event)
 	hud.request.connect(_request)
 	room.set_day(life.state.hour)
 	room.set_rain(life.state.get("rain",false))
@@ -77,6 +82,7 @@ func _cue(key):
 func _process(dt):
 	if auto_test:return
 	if held_ball and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):ball_release()
+	if cat.touch.captured and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):end_touch(false)
 	_update(minf(dt,.12))
 
 func _update(dt):
@@ -99,6 +105,7 @@ func _update(dt):
 		teaser.tick(dt,cam,life)
 		if spot.on:spot.tick(dt,cam,life)
 		life.dragging_ball=held_ball
+		cat.touch.tick(life,cam,dt)
 		life.tick(dt,cam.yaw)
 		details.sync(life.action,dt)
 		if held_ball:props.items.ball.position.y=.184
@@ -111,12 +118,18 @@ func _update(dt):
 		if update_sky>.32:
 			room.set_day(life.state.hour)
 			update_sky=0.
+	var rumble=cat.touch.purr if not frozen and not showing and life.state.music and not auto_test else 0.
+	if rumble>.006:
+		if not breathing.playing:breathing.play()
+		breathing.volume_db=linear_to_db(.251*rumble)
+	elif breathing.playing:breathing.stop()
 	room.set_contact(cat)
 	# Let a still cursor stay at a catchable world point instead of leading
 	# the cat forward forever as the camera follows.
 	if (not spot.on and (not teaser.on or not teaser.screen_drive)) or life.in_perch_sequence() or showing:
 		cam.tick(dt,life,cat,room,showing)
 	if teaser.on:teaser.align_pointer(cam,life)
+	hud.contact.update_contact(cat,cam,dt,hud.visible and not cam.film and not showing and not frozen)
 	if hud.placing and not auto_test:
 		paper_clock+=dt
 		if paper_clock>=.018:
@@ -160,6 +173,7 @@ func toggle_light():
 	hud.sparkle.add_theme_stylebox_override("normal",hud._style(hud.TINT if spot.on else Color.TRANSPARENT,12,10,6))
 
 func toggle_feather(lock:bool):
+	if cat.touch.captured:end_touch(false)
 	if spot.on:toggle_light()
 	if hud.placing:paper_mode(false)
 	if teaser.on:
@@ -173,6 +187,7 @@ func toggle_feather(lock:bool):
 		hud.toast("在地毯上移动鼠标，停一下，等它扑过来。",1.9)
 
 func _request(key):
+	if cat.touch.captured:end_touch(false)
 	if held_ball:ball_release()
 	if hud.placing and key not in ["sticker","loop_paper","peel","end_paper","pause","lens","time","rain","volume"]:paper_mode(false)
 	if spot.on and key not in ["light","pause","shot","rain","time","volume"]:toggle_light()
@@ -320,6 +335,16 @@ func click_world(mouse):
 		life.command("point",floor_point)
 
 func _input(e):
+	if not auto_test and cat.touch.captured:
+		if e is InputEventMouseMotion:
+			cat.touch.move_pointer(e.position)
+			get_viewport().set_input_as_handled()
+			return
+		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+			end_touch(true)
+			get_viewport().set_input_as_handled()
+			return
+		if (e is InputEventMouseButton or e is InputEventKey) and e.pressed:end_touch(false)
 	if not auto_test and spot.on and e is InputEventMouseMotion:
 		spot.aim(cam,e.position,life)
 	if not auto_test and teaser.on and e is InputEventMouseMotion:
@@ -384,7 +409,10 @@ func _unhandled_input(e):
 			else:
 				start_button=e.button_index
 				travel=0.
-				if start_button==MOUSE_BUTTON_LEFT and not hud.placing:held_ball=ball_press(e.position)
+				if start_button==MOUSE_BUTTON_LEFT and not hud.placing:
+					held_ball=ball_press(e.position)
+					if not held_ball and not frozen and not showing and not cam.film and not e.shift_pressed:
+						if cat.touch.press(life,cam,e.position):start_button=0
 		elif e.button_index==start_button:
 			start_button=0
 			if held_ball:
@@ -401,9 +429,16 @@ func _unhandled_input(e):
 		travel+=e.relative.length()
 		if held_ball:ball_drag(e.position)
 		else:cam.drag(e.relative,start_button==MOUSE_BUTTON_RIGHT)
+	elif e is InputEventMouseMotion and not e.button_mask and not (showing or frozen or cam.film or hud.placing or spot.on):
+		cat.touch.approach(life,cam,e.position)
+
+func end_touch(allow_tap):
+	cat.touch.finish(life,allow_tap)
+	start_button=0
 
 func _notification(what):
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if is_instance_valid(cat) and cat.touch.captured:end_touch(false)
 		if is_instance_valid(spot) and spot.on:toggle_light()
 		if is_instance_valid(teaser) and teaser.on:toggle_feather(false)
 		if is_instance_valid(hud) and hud.placing:cat.note.hide_preview()

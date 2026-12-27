@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $homeDir = Split-Path -Parent $PSScriptRoot
 $engine = Join-Path $PSScriptRoot 'godot/Godot_v4.7.2-stable_win64_console.exe'
 $game = Join-Path $homeDir 'game'
-$dest = Join-Path (Split-Path -Parent $homeDir) 'release/v0.7'
+$dest = Join-Path (Split-Path -Parent $homeDir) 'release/v0.8'
 New-Item -Path $dest -ItemType Directory -Force | Out-Null
 function Invoke-XiaomanGodot {
     & $engine --headless --path $game @args
@@ -12,11 +12,12 @@ function Invoke-XiaomanGodot {
 Invoke-XiaomanGodot --editor --import --quit
 Invoke-XiaomanGodot --script (Join-Path $PSScriptRoot 'life_check.gd') '--' '--qa'
 Invoke-XiaomanGodot --script (Join-Path $PSScriptRoot 'hud_check.gd') '--' '--qa'
-foreach ($qa in @('behavior_check.gd','retry_check.gd','paw_check.gd','meal_check.gd','ball_contact.gd','tom_check.gd','sunspot_check.gd','sticker_pick_check.gd','maw_check.gd','facial_check.gd')) {
+foreach ($qa in @('behavior_check.gd','retry_check.gd','paw_check.gd','meal_check.gd','ball_contact.gd','tom_check.gd','sunspot_check.gd','sticker_pick_check.gd','maw_check.gd','facial_check.gd','portrait08_check.gd','pet08.gd')) {
     Invoke-XiaomanGodot --script (Join-Path $PSScriptRoot $qa) '--' '--qa'
 }
 Invoke-XiaomanGodot --script (Join-Path $PSScriptRoot 'window_check.gd') '--' '--qa' '--room' '--strict'
 Invoke-XiaomanGodot --script (Join-Path $PSScriptRoot 'paper_check.gd') '--' '--qa' '--all'
+Invoke-XiaomanGodot --script (Join-Path $PSScriptRoot 'touch_matrix08.gd') '--' '--qa'
 $priorProfile = $env:APPDATA
 try {
     $env:APPDATA = Join-Path $homeDir 'checks/coat_test'

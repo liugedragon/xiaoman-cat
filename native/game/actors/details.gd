@@ -44,9 +44,20 @@ var _whisker_phase:=0.
 var _tip_lag:=0.
 var _protect_lid:=0.
 var _lid:=0.
+var _light_adaptation:=.92
+var _aperture_event:=0.
+var _contact_side:=0.
+var _head_velocity:=Vector2.ZERO
+var _pitch_previous:=0.
+var _stroke
+var _follow_target:=.0
+var _fixation:=Vector2.ZERO
+var _aperture:=1.209
+var _nose_rub:=0.
 
 func setup(actor):
 	cat=actor
+	_stroke=actor.get("touch")
 	whisker.shader=FILAMENT
 	rng.seed=102156
 	for item in cat.skull.get_children():
@@ -126,6 +137,7 @@ func _facial_motion(act:String,dt:float):
 	var t:=fposmod(_age,1.46)
 	var pair:=_pulse(t,.0,.102,.226)+.84*_pulse(t,.245,.337,.487)+.63*_pulse(t,.564,.687,.862)
 	var intake:=pair if smell else .0
+	if _nose_rub>0.:intake=maxf(intake,pair*_nose_rub)
 	if act in ["eat","drink"]:intake*=.47
 	if act in ["notice","alert","track_lure"]:intake=.53*_pulse(_age,.03,.193,.46)
 	if act=="paper_sneeze":intake=1.-smoothstep(.16,.38,_age)
@@ -140,7 +152,15 @@ func _facial_motion(act:String,dt:float):
 	_flare=lerpf(_flare,_sniff,1.-exp(-dt*17.2))
 	_contact(dt)
 	var close=cat.eye_materials[0].get_shader_parameter("lid")
-	_lid=maxf(float(close) if close!=null else float(cat.lid_close),_protect_lid)
+	_lid=float(close) if close!=null else float(cat.lid_close)
+	# The lower lid travels a shorter distance. Keep both lids fully met
+	# for a brief beat rather than reversing direction at a single frame.
+	var blink_phase:float=cat.timer-cat.next_blink
+	if absf(blink_phase)<.151:
+		var natural:=smoothstep(-.147,-.041,blink_phase)*(1.-smoothstep(.013,.147,blink_phase))
+		_lid=maxf(_lid,natural)
+	_lid=maxf(_lid,_protect_lid)
+	if act=="hiss" and _protect_lid<=.01:_lid=maxf(.0,_lid-.068*cat.hiss_open*(1.-smoothstep(.74,.946,_lid)))
 	_blink=lerpf(_blink,smoothstep(.10,.985,_lid),1.-exp(-dt*(44. if _lid>_blink else 22.)))
 	# The ingestive and grooming pulses come from the displayed tongue and
 	# jaw, so a changed lick speed needs no matching animation timer.
@@ -155,7 +175,8 @@ func _facial_motion(act:String,dt:float):
 	elif act in ["reach","lick","remove"]:paw=maxf(cat.note.extension,cat.note.effort*.35)
 	elif act=="paper_rub":paw=cat.paper_motion.amount
 	elif act=="lean":paw=clampf(.53+absf(cat.tilt)*1.21,0.,1.)
-	_brush=lerpf(_brush,paw*cat.side,1.-exp(-dt*19.))
+	var cheek:=lerpf(paw*cat.side,_contact_side,clampf(absf(_contact_side)*1.45,.0,1.))
+	_brush=lerpf(_brush,cheek,1.-exp(-dt*19.))
 	_side=lerpf(_side,clampf(.37*cat.head_yaw+.55*gaze.x+.18*rush,-.66,.66),onset_rate)
 	_twist=lerpf(_twist,cat.side*_lip,1.-exp(-dt*19.))
 	_advance=lerpf(_advance,.84*_intent+.54*_flare-.25*_soft-.77*_guard,onset_rate)
@@ -173,6 +194,48 @@ func _sync_face(mat:ShaderMaterial):
 	mat.set_shader_parameter("face_jowl",face_jowl)
 	mat.set_shader_parameter("face_pin",face_pin)
 
+func _look_at(act:String,dt:float,chase:bool,touch:bool):
+	# Transform a moving point into the skull's local frame. Eye motion
+	# accounts for the small angular error left after the larger neck turn.
+	var guided:=act in ["creep_lure","track_lure","strike_lure","hold_lure","bird_watch"]
+	var speed:=1.-exp(-dt*23.)
+	_follow_target=lerpf(_follow_target,float(guided),1.-exp(-dt*(33. if guided else 9.)))
+	if guided:
+		var prey:Vector3=cat.bird_local if act=="bird_watch" else cat.lure_local
+		var p:Vector3=cat.skull.transform.affine_inverse()*prey-Vector3(0.,.003,.175)
+		var distance:=maxf(.116,p.length())
+		var heading=Vector2(atan2(p.x,maxf(.10,p.z)),asin(clampf(p.y/distance,-1.,1.)))
+		_fixation=(heading*Vector2(.438,.347)).clamp(Vector2(-.276,-.237),Vector2(.276,.226))
+	if clock>stop:
+		destination=Vector2(rng.randf_range(-.14,.14),rng.randf_range(-.062,.053))
+		stop=clock+rng.randf_range(.91,3.24)
+	var move:Vector2=destination if not chase and not touch else Vector2.ZERO
+	eyes_offset=eyes_offset.lerp(move,1.-exp(-dt*36.))
+	var desired:Vector2=cat.gaze+eyes_offset
+	var velocity=Vector2((last_yaw-cat.head_yaw)/maxf(.001,dt),(cat.pitch-_pitch_previous)/maxf(.001,dt))
+	_head_velocity=_head_velocity.lerp(velocity.limit_length(3.18),1.-exp(-dt*15.3))
+	if not touch:desired+=_head_velocity*Vector2(.043,.026)
+	desired=desired.lerp(_fixation,_follow_target)
+	gaze=gaze.lerp(desired,speed)
+	gaze=gaze.clamp(Vector2(-.263,-.24),Vector2(.263,.206))
+	_pitch_previous=cat.pitch
+	# A touch on one cheek displaces the whisker pad and compresses
+	# only the ipsilateral lower lid. The opposite cheek relaxes.
+	var contact:=0.
+	var nose:=0.
+	if _stroke!=null and act=="lean":
+		contact=_stroke.cheek
+		if _stroke.zone=="nose":nose=_stroke.pressure
+	_contact_side=lerpf(_contact_side,contact,1.-exp(-dt*15.))
+	_nose_rub=lerpf(_nose_rub,nose,1.-exp(-dt*18.))
+	var stimulus:=.0
+	if _activity!=act and act in ["alert","notice","track_lure","strike_lure","hiss","jump_down","bird_watch"]:
+		stimulus=.14 if act=="alert" else .217
+	_aperture_event=maxf(stimulus,_aperture_event*exp(-dt*1.64))
+	_light_adaptation=lerpf(_light_adaptation,brightness,1.-exp(-dt*(3.8 if brightness>_light_adaptation else 1.82)))
+	var aim:float=1.184+.608*(1.-_light_adaptation)+.036*sin(clock*1.61)+_aperture_event+.039*attention
+	_aperture=lerpf(_aperture,aim,1.-exp(-dt*7.7))
+
 func sync(act:String,dt:float):
 	clock+=dt
 	var chase=act in ["stalk","creep_lure","pounce","strike_lure","track_lure","bird_watch","hiss","jump_up","jump_down"]
@@ -181,27 +244,19 @@ func sync(act:String,dt:float):
 	attention=lerpf(attention,target,1.-exp(-dt*7.))
 	brightness=lerpf(brightness,cat.daylight,1.-exp(-dt*1.42))
 	rush=lerpf(rush,clampf((last_yaw-cat.head_yaw)/maxf(.001,dt),-3.,3.)*.33,1.-exp(-dt*12.))
+	_look_at(act,dt,chase,touch)
 	last_yaw=cat.head_yaw
-	# A single gaze target for both eyes. Saccades read separately from the
-	# softer neck follow. Do not add a new wandering gaze while tracking prey.
-	if clock>stop:
-		destination=Vector2(rng.randf_range(-.102,.102),rng.randf_range(-.067,.054))
-		stop=clock+rng.randf_range(.82,3.24)
-	var move=(destination if not chase and not touch else Vector2.ZERO)
-	eyes_offset=eyes_offset.lerp(move,1.-exp(-dt*38.))
-	gaze=gaze.lerp(cat.gaze+eyes_offset,1.-exp(-dt*23.))
-	gaze=gaze.clamp(Vector2(-.245,-.24),Vector2(.245,.20))
 	_facial_motion(act,dt)
 	for mat in cat.eye_materials:
-		if _protect_lid>0.:mat.set_shader_parameter("lid",_lid)
+		mat.set_shader_parameter("lid",_lid)
 		mat.set_shader_parameter("snarl",cat.hiss_open)
-		mat.set_shader_parameter("pupil",1.209+.67*(1.-brightness)+.06*sin(clock*1.61))
+		mat.set_shader_parameter("pupil",_aperture)
 		mat.set_shader_parameter("iris_light",brightness)
 		mat.set_shader_parameter("iris_activity",maxf(.0,attention))
 		mat.set_shader_parameter("gaze",gaze)
 	for mat in cat.mats:
 		_sync_face(mat)
-		if _protect_lid>0.:mat.set_shader_parameter("eyelid",smoothstep(.09,.85,_lid))
+		mat.set_shader_parameter("eyelid",smoothstep(.09,.85,_lid))
 		mat.set_shader_parameter("jaw",cat.jaw_open)
 		mat.set_shader_parameter("flex_toes",cat.flex_toes)
 		mat.set_shader_parameter("head_frame",cat.skull.basis)

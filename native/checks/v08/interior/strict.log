@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Lookout true floor (-3.22, 0.0, -0.66) top (-3.02, 1.1, -3.02)
+Approach route [(-1.75, 1.7), (-2.65, 1.6), (-3.05, 0.9), (-3.22, -0.66)]
+Rise travel 5.680, approach 3.71s, height 1.885, yaw -0.332 to -0.034
+Visit ["walk 0.000", "jump_up 3.713", "bird_watch 4.925", "perch_turn 19.825", "jump_down 21.025", "idle 22.150"]
+Signals ["invite_bird", "land", "chirrup", "chirrup", "land"]
+Kneading 11 alternations; range [-0.09301806986332, 0.08823415637016]
+Interruptions ["walk", "jump_up", "perch_turn", "jump_down", "idle", "walk", "dig", "walk", "jump_up", "bird_watch", "perch_turn", "jump_down", "idle", "track_lure", "creep_lure", "strike_lure", "hold_lure", "groom"]
+Maximum speed 12.718, perch penetration game units {  }{  }
+Steps 5568, faults {  }

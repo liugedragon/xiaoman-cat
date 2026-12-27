@@ -1,10 +1,14 @@
 # 猫有自己的事
 
-**当前可玩版本为《窗下 · 小满》0.7**　[Windows x64 便携包](https://github.com/liugedragon/xiaoman-cat/releases/download/v0.7.0/Xiaoman-v0.7-Windows-x64.zip) · [操作说明](release/v0.7/开始游戏.txt) · [实机录像和校验文件](https://github.com/liugedragon/xiaoman-cat/releases/tag/v0.7.0) · [工程运行与构建](native/构建说明.md)
+**《窗下 · 小满》0.8　顺毛与窗边的傍晚**　[Windows x64 便携包](https://github.com/liugedragon/xiaoman-cat/releases/download/v0.8.0/Xiaoman-v0.8-Windows-x64.zip) · [操作说明](release/v0.8/开始游戏.txt) · [实机录像和校验文件](https://github.com/liugedragon/xiaoman-cat/releases/tag/v0.8.0) · [工程运行与构建](native/构建说明.md)
 
-按 Tab 选「耄耋」，按 G 看它哈气。B 打开自由贴纸，指向想贴的部位，单击确认。L 切换循环，X 揭纸。Q 追光，按住 T 移动羽毛，W 上下窗台，K 踩奶，Y 切换晴雨。开发机上的程序路径为 `release/v0.7/Xiaoman.exe`。
+按住脸颊慢慢打圈，等它主动蹭过来。手往下挪到下巴，看看它会不会仰头。摸一摸前爪再松开，它有时会把那只爪子舔一遍。拖动空白处转镜头，或按住 Shift 从猫身上拖动。
 
-![耄耋平静、蹭脸和哈气的实机画面](release/v0.7/耄耋表情.png)
+![耄耋蹭手、狸花看鸟和傍晚落地的游戏画面](release/v0.8/三个瞬间.png)
+
+按 Tab 看九种猫咪头像，选「耄耋」后按 G 看它哈气。B 自由贴纸，L 切换循环，X 揭纸。Q 追光，按住 T 移动羽毛，W 上下窗台，K 踩奶，Y 切换晴雨。开发机上的程序路径为 `release/v0.8/Xiaoman.exe`。
+
+[眼神与表情](native/checks/v08/portrait/眼部与表情复核.md) · [步态与起跳](native/checks/v08/gait/步态与起跳.md) · [日夜与室内](native/checks/v08/interior/室内复核.md) · [0.8 游戏截图](release/v0.8/review)
 
 [可编辑绑定母版](native/sources/Xiaoman07.blend) · [180 帧 Blender 动作文件](native/sources/Xiaoman07-Motion.blend) · [体型对照](release/v0.7/同角度体型对比.png) · [关节复核](native/checks/v07/joints/关节与步态复核.md) · [0.7 实机检查](release/v0.7/review)
 

@@ -26,9 +26,9 @@ void vertex(){
   float lift=(.8+.23*row)*protract;
   float arc=(u-u*u)*(1.-brow);
   VERTEX.z+=arc*(.072*flex-.046*brushed);
-  VERTEX.z+=amount*(.089*lift-.058*follow*side-.043*brushed-.018*snarl);
+  VERTEX.z+=amount*(.086*lift-.056*follow*side-.036*brushed-.014*snarl);
   VERTEX.y+=amount*(.022*lift+.028*brushed+.017*face_nose.z+
-                    .005*sin(life+.51*side+row*.72-.79*u));
+                    .0039*sin(life+.51*side+row*.72-.79*u)-.012*(1.-row)*u);
   VERTEX.x-=side*amount*(.021*abs(lift)+.014*brushed);
   VERTEX.y+=brow*u*(.004*face_eye.x-.0024*face_eye.y);
   VERTEX.z+=brow*u*(.009*face_eye.x-.012*face_nose.w);
@@ -40,11 +40,13 @@ void vertex(){
     float away=pressure*smoothstep(.0,.35,u);
     VERTEX+=vec3(side*.018,-.024,.026)*away;
   }
-  VERTEX+=NORMAL*(.00017+.00005*u)*(1.-.58*brow);
+  VERTEX+=NORMAL*(.000152+.000061*u)*(1.-.522*brow);
 }
 void fragment(){
-  ALBEDO=mix(vec3(.385,.269,.145),vec3(.739,.649,.485),smoothstep(0.,.39,root));
-  BACKLIGHT=ALBEDO*.45;
-  SPECULAR=.26;
-  ROUGHNESS=.64;
+  vec3 cortex=mix(vec3(.316,.191,.116),vec3(.684,.577,.438),smoothstep(.0,.37,root));
+  float sheen=1.-clamp(abs(dot(NORMAL,VIEW)),.0,1.);
+  ALBEDO=cortex*(.91+.115*sheen);
+  BACKLIGHT=ALBEDO*(.38+.153*root);
+  SPECULAR=.196;
+  ROUGHNESS=.684;
 }

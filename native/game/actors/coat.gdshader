@@ -14,7 +14,18 @@ uniform float wake=0.;
 uniform float nose_wet=.58;
 varying vec4 donor;
 varying vec3 follicle_view;
+uniform vec4 brush=vec4(0.);
+uniform vec4 trail_a=vec4(0.);
+uniform vec4 trail_b=vec4(0.);
+uniform vec4 comb=vec4(0.);
+varying float brushed;
 #include "res://actors/facial.gdshaderinc"
+
+float stroke_weight(vec3 p,vec4 centre,float inv_r2) {
+    vec3 v=p-centre.xyz;
+    float g=clamp(1.-dot(v,v)*inv_r2,0.,1.);
+    return g*g*(3.-2.*g)*centre.w;
+}
 
 // Project the supplied portrait onto the *rest* face. Its 327x350 pixels
 // are never used as a camera billboard; the coordinate system moves with skin.
@@ -85,6 +96,28 @@ void vertex(){
  // Double-sided ribbon faces have different winding, but both sides
  // inherit their root's skin normal after skeletal deformation.
  follicle_view=normalize(MODELVIEW_NORMAL_MATRIX*NORMAL);
+ brushed=0.;
+ if(brush.w+trail_a.w+trail_b.w>.0001){
+    // Body UVs store the undeformed root. Ear UVs and tail UVs use
+    // their own rest spaces; the hand never projects through the cat.
+    vec3 p=vec3(UV2.x,COLOR.g*2.-.4,UV2.y);
+    if(COLOR.r<.1)p.y=1.244+(.554-UV.y)/1.548;
+    if(COLOR.r>.4 && COLOR.r<.6)p+=vec3(0.,1.244,.817);
+    float small=max(smoothstep(.72,.92,p.z),smoothstep(.59,.71,COLOR.r));
+    float radius=mix(24.,73.,small);
+    float spot=stroke_weight(p,brush,radius);
+    float previous=max(stroke_weight(p,trail_a,radius),stroke_weight(p,trail_b,radius));
+    float safe=1.-smoothstep(.936,1.006,p.z)*smoothstep(.95,1.15,p.y);
+    safe*=smoothstep(.076,.19,p.y);
+    brushed=max(spot,previous*.72)*safe;
+    vec3 slide=mix(comb.xyz,head_frame*comb.xyz,smoothstep(.67,.925,p.z));
+    vec3 tangent=slide-NORMAL*dot(NORMAL,slide);
+    float tip=strand && (VERTEX_ID%3==2) ? 1. : 0.;
+    VERTEX-=NORMAL*(spot*safe*.013+tip*brushed*(.006-.012*comb.w));
+    VERTEX+=tangent*brushed*(.003+.019*tip);
+    NORMAL=normalize(NORMAL+brushed*tangent*.25);
+    follicle_view=normalize(MODELVIEW_NORMAL_MATRIX*NORMAL);
+ }
  // Keep short ground-facing fibres on the plantar side of the paw.
  if(strand && COLOR.r<.01 && COLOR.g<.245){
     float h=1.244+(.554-UV.y)/1.548;
@@ -304,11 +337,12 @@ void fragment(){
     float grain=fur_sample(texture(coat_map,flank).rgb);
     float cluster=fur_sample(textureLod(coat_map,flank,3.6).rgb);
     float tuft=clamp((grain+.035)/(cluster+.035),.51,1.61);
-    float stripe=.5+.5*cos(34.*sz+3.2*sy+2.7*sin(7.8*sy+3.4*sz)+.27*fleck(uv)+.73*sin(21.*sz-10.*sy));
-    float marking=smoothstep(.55,1.,stripe)*smoothstep(.4,.72,sy);
+    float offset=sin(14.*sz-4.8*sy+.83*sin(19.*sy+2.56*x));
+    float stripe=.5+.5*cos(33.*sz+3.2*sy+2.7*sin(7.8*sy+3.4*sz)+.39*fleck(uv)+.86*sin(21.*sz-10.*sy)+.41*offset);
+    float marking=smoothstep(.46,.94,stripe)*smoothstep(.4,.72,sy)*(.7+.25*offset+.14*sin(sy*23.+5.*x));
     float saddle=smoothstep(.65,1.24,sy+.096*ax)*smoothstep(-.55,.27,-sz);
     vec3 golden=mix(vec3(.435,.221,.094),vec3(.805,.555,.297),.26+.55*v+.16*smoothstep(.021,.319,cluster));
-    golden*=(.82+.18*detail)*(.68+.32*tuft)*(1.-.173*marking-.11*saddle);
+    golden*=(.75+.25*detail)*(.62+.38*tuft)*(1.-.251*marking-.145*saddle);
     vec3 pale=vec3(.818,.691,.507)*(.56+.19*v+.14*detail+.15*tuft);
     float pale_zone=max((1.-smoothstep(.50,.716,sy))*(1.-smoothstep(.085,.214,ax)),smoothstep(.509,.803,sz+.184*(.2-ax))*(1.-smoothstep(.94,1.23,sy)));
     float armpit=smoothstep(.183,.417,sz)*(1.-smoothstep(.536,.768,sy))*smoothstep(.342,.541,sy);
@@ -322,7 +356,13 @@ void fragment(){
     float front=smoothstep(.108,.26,sz)*(1.-smoothstep(.52,.756,sy))*smoothstep(.072,.26,sy);
     float bracelet=smoothstep(.28,.918,sin(49.*sy+.72*cos(21.*sz+9.*x)+.31*fleck(uv)));
     golden*=1.-.241*front*bracelet-.177*bars*chest*(.22+.78*smoothstep(.016,.096,ax));
-    if(layer==3.)golden=mix(vec3(.366,.166,.056),vec3(.75,.437,.19),smoothstep(-.67,.36,cos(41.*sz+sin(y*39.)*.41+.36*fleck(uv))))*(.51+.28*detail+.22*tuft);
+    if(layer==3.){
+       float bands=cos(39.*sz+.54*sin(sz*12.)+.57*sin(y*39.)+.39*fleck(uv));
+       vec3 pale_tail=vec3(.708,.389,.164);
+       golden=mix(vec3(.284,.117,.043),pale_tail,smoothstep(-.71,.63,bands));
+       golden=mix(golden,vec3(.159,.069,.026),smoothstep(1.897,2.039,-sz)*.77);
+       golden*=(.46+.28*detail+.25*tuft);
+    }
     
     if(layer==1.0){
        vec2 projected=portrait_uv(uv);
@@ -435,9 +475,19 @@ void fragment(){
     if(style>3 && style!=8)pad_col=vec3(.084,.05,.049);
     c=mix(c,pad_col*(.88+.18*noise2(UV2*710.)),pad);
  }
- ALBEDO=c;
- ROUGHNESS=mix(.922,.308,min(1.,nose*(nose_wet+.27)+.63*pad));
- SPECULAR=.153+.295*nose+.117*pad;RIM=style==5?.224:.073;RIM_TINT=.88;
- BACKLIGHT=c*.12;
+ // Burial, directional sheen and compressed fibres share the same skin
+ // coordinates as the animated body. The eyes, wet nose and pads stay clear.
+ float velvet=clamp(1.-max(max(nose,eye),pad),0.,1.);
+ float grazing=pow(1.-clamp(dot(VIEW,NORMAL),0.,1.),2.5);
+ float tip=strand ? smoothstep(.48,.88,COLOR.b) : 0.;
+ float band=COLOR.r<.1 ? smoothstep(.06,.34,1.244+(.554-uv.y)/1.548) : 1.;
+ c*=1.+velvet*(.067*tip-.058*(float(strand)-tip)-brushed*(.102-.04*grazing));
+ c*=mix(.82,1.,band+.0);
+ ALBEDO=max(c,vec3(.001));
+ ROUGHNESS=mix(.878-.15*brushed,.308,min(1.,nose*(nose_wet+.27)+.63*pad));
+ SPECULAR=.151+.295*nose+.117*pad+.055*tip;
+ RIM=(style==5?.208:.049)+.058*tip*velvet;
+ RIM_TINT=.86;
+ BACKLIGHT=c*(.075+.087*velvet*grazing);
  if(style==5 || style==3){EMISSION=vec3(.063,.071,.084)*pow(1.-max(.0,dot(VIEW,NORMAL)),3.5)*(1.-white*float(style==3));}
 }

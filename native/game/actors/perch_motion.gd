@@ -135,12 +135,27 @@ func hind(s:int,normal:Vector3)->Vector3:
 	var tuck=_pulse(_v,.165,.568,.955)
 	var move=Vector3(s*.155,.068-.085*extend+.284*tuck+.253*smoothstep(.5,.85,_v),-.495-.357*extend+.162*tuck)
 	var start=Vector3(s*.162,.068,-.495)+_start_foot
-	var finish=Vector3(s*.167,.068,-.479)+_target_foot
-	var unlock=smoothstep(.0,.066,_v)
+	var unlock=smoothstep(.0,.175,_v)
 	var leg=start.lerp(move,unlock)
-	var catch=smoothstep(_contact-.052,_contact+.091+.015*float(s==1),_elapsed)
 	# Do not let the low root during take-off drag the toe below its platform.
 	if _v<.25 or ascending:leg.y=maxf(leg.y,_start_foot.y+.068)
-	leg=leg.lerp(finish,catch)
+	# Keep the hind paw moving in world space while the torso stops at
+	# front contact. Its own landing happens almost a tenth of a second
+	# later. The cubic starts on the free-flight curve with matched velocity.
+	var lead_time=.112
+	var after=.091+.015*float(s==1)
+	if _elapsed>_contact-lead_time:
+		var duration=lead_time+after
+		var ratio=clampf((_elapsed-_contact+lead_time)/duration,0.,1.)
+		var u=1.-lead_time/FLIGHT
+		var h=_height*(u-1.)+.5*39.24*FLIGHT*FLIGHT*u*(1.-u)
+		var phase=clampf((u-.568)/(.955-.568),0.,1.)
+		var flex=1.-smoothstep(.0,1.,phase)
+		var rate=-6.*phase*(1.-phase)/((.955-.568)*FLIGHT)
+		var fall=6.*(u-.5)*(.85-u)/(.35*.35*.35*FLIGHT)
+		var first=Vector3(.155*s,.068+.284*flex+.253*smoothstep(.5,.85,u)+h,-.495+.162*flex-_gap*(1.-u))
+		var velocity=Vector3(.0,_height/FLIGHT+.5*39.24*FLIGHT*(1.-2.*u)+.284*rate+.253*fall,_gap/FLIGHT+.162*rate)
+		var offset=first.lerp(Vector3(s*.167,.068,-.479),smoothstep(.0,1.,ratio))
+		leg=_target_foot+offset+velocity*(duration*ratio*pow(1.-ratio,2.))
 	if _elapsed>=_contact:leg.z=lerpf(leg.z,-.495,_recovery)
 	return normal.lerp(leg,_blend)

@@ -1,6 +1,6 @@
 extends SceneTree
 func _initialize():
-	var out=FileAccess.open(ProjectSettings.globalize_path("res://../../release/v0.7/Godot-LICENSE.txt").simplify_path(),FileAccess.WRITE)
+	var out=FileAccess.open(ProjectSettings.globalize_path("res://../../release/v0.8/Godot-LICENSE.txt").simplify_path(),FileAccess.WRITE)
 	out.store_line("Godot Engine 4.7.2  |  https://godotengine.org/license/")
 	out.store_line(Engine.get_license_text())
 	out.store_line("\nThird-party components\n")

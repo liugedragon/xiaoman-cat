@@ -49,9 +49,9 @@ func _point(kind:float,u:float,a:float,side:float)->Vector3:
 		# The last ring closes underneath the blunted enamel tip.
 		var taper:=pow(maxf(.000001,1.-u),.63)
 		var r:=.0081*taper*(1.+.15*sin(PI*u))+.00029
-		var x:=side*(.055+.0012*sin(PI*u)-.0019*u*u)
-		var z:=.239+.0059*sin(PI*u)-.009*u*u
-		return Vector3(x+r*cz,-.135-.054*u,z-.93*r*sy)
+		var x:=side*(.055+.0015*sin(PI*u)-.0023*u*u)
+		var z:=.239+.0051*sin(PI*u)-.0096*u*u
+		return Vector3(x+r*cz,-.135-(.0558+.00067*side)*u,z-.93*r*sy)
 	if kind==GUM:
 		var x:=s*.095
 		var socket:=_gaussian((absf(x)-.056)/.011)
@@ -64,11 +64,11 @@ func _point(kind:float,u:float,a:float,side:float)->Vector3:
 		# Rounded muscular tongue, slightly cupped and divided along the
 		# midline. The apex turns up toward the light above the lower lip.
 		var x:=s*(.055-.006*sy)
-		var cleft:=_gaussian((x+.0011+.0014*sy)/.0049)
+		var cleft:=_gaussian((x+.0011+.0025*sy+.001*cz)/.0051)
 		var lobe:=_gaussian((absf(x)-.018)/.017)
-		var y:=-.261-.006*s*s+.0007*cleft+.061*sy*edge
+		var y:=-.261-.006*s*s+.0007*cleft+.061*sy*edge+.002*s*edge
 		var z:=.188+(.022*cz-.022*sy)*edge
-		z+=edge*(.0043*lobe-.006*cleft)*(.5+.5*cz)
+		z+=edge*(.0047*lobe-.006*cleft)*(.5+.5*cz)
 		z+=.0017*(1.-smoothstep(-.311,-.237,y))
 		return Vector3(x,y,z)
 	# A rolled edge follows the crease running from the chin into each corner.
@@ -83,7 +83,7 @@ func _shade(kind:float,u:float,a:float,p:Vector3)->Color:
 	var tint:Vector3
 	if kind==TOOTH:
 		var amount:=smoothstep(.095,.468,u)
-		tint=Vector3(.215,.104,.062).lerp(Vector3(.751,.629,.483),amount)
+		tint=Vector3(.185,.098,.077).lerp(Vector3(.777,.697,.578),amount)
 		tint*=.85+.13*cos(a*2.-.17)+.032*cos(5.*a)
 	elif kind==GUM:
 		var sock:=_gaussian((x-.056)/.015)
@@ -94,11 +94,11 @@ func _shade(kind:float,u:float,a:float,p:Vector3)->Color:
 		var cleft:=_gaussian((p.x+.001)/.0053)
 		var tip:=pow(smoothstep(.234,.334,-p.y),1.38)
 		var edge:=smoothstep(.028,.059,x)
-		tint=Vector3(.074,.011,.012).lerp(Vector3(.414,.099,.105),tip)
+		tint=Vector3(.059,.009,.014).lerp(Vector3(.413,.083,.094),tip)
 		tint*=(1.-cleft*(.38-.14*tip))*(1.-.29*edge)
 	else:
 		var center:=1.-smoothstep(.012,.083,x)
-		tint=Vector3(.192,.041,.037).lerp(Vector3(.441,.169,.128),center)
+		tint=Vector3(.156,.038,.036).lerp(Vector3(.362,.124,.104),center)
 		tint*=.69+.31*smoothstep(-.28,.89,cos(a))
 	return Color(tint.x,tint.y,tint.z,kind)
 

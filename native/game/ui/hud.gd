@@ -1,16 +1,23 @@
 extends CanvasLayer
 ## All controls are native Godot UI. World input is handled by home._unhandled_input.
 signal request(action:String)
-const INK=Color("293b35")
-const MUTED=Color("577066")
-const CREAM=Color("fffaf0f5")
-const TINT=Color("e4eadc")
+const INK=Color("253c36")
+const MUTED=Color("53685e")
+const CREAM=Color("fffaf1f5")
+const TINT=Color("dbe8d9")
 const IVORY=Color("fffaf1")
-const TERRA=Color("ae542c")
+const TERRA=Color("a74d27")
+const PORTRAITS=preload("res://ui/portraits.png")
 const DOCK=["call","pet","play","feed","rest","box","water","sand","head","back"]
 const TAGS=["叫它","摸摸","丢球","加餐","小憩","纸箱","捞盖","猫砂","额头贴","背上贴"]
 const COATS=["棕狸花","橘虎斑","三花","黑白花","蓝灰","玄猫","金斑短毛","孟加拉","耄耋"]
 const GLIMPSES={
+	"scratch_chin":["再高一点","手指停在下巴，它顺着手指把头仰起来。"],
+	"smooth_coat":["背上的小波浪","沿着背脊慢慢摸，短毛会在掌下伏下，再慢慢回弹。"],
+	"wash_fingers":["我自己洗","手从前爪上拿开，它马上低头舔起刚摸过的地方。"],
+	"wrong_way":["毛有点乱","沿着背毛往回摸，它回头找了找。"],
+	"enough":["今天先到这儿","手动得太快了，它收起耳朵，把脸转开。"],
+	"purr":["小小发动机","慢慢摸了一会儿，听见低低的呼噜声。"],
 	"light_miss":["手下空空","压住了地上的光斑，抬起爪子却什么也没有。"],
 	"hiss":["飞机耳","耳朵往后一贴，嘴一张，露出两颗小尖牙。"],
 	"paper_sneeze":["鼻尖的小麻烦","先打一个喷嚏，再想办法蹭掉。"],
@@ -42,6 +49,11 @@ var glyphs=preload("res://ui/symbols.gd").new()
 var main:Control
 var life
 var badge:Button
+var face_icon:TextureRect
+var name_label:Label
+var state_label:Label
+var appearances=[]
+var contact=preload("res://ui/touch_feedback.gd").new()
 var rain:Button
 var teaser:Button
 var sparkle:Button
@@ -163,6 +175,16 @@ func _button(parent,txt:String,cb:Callable,ic="",w=0,h=43,sz=16,vertical=false):
 	b.pressed.connect(cb)
 	return b
 
+func _portrait(parent,coat_id,sz):
+	var im=TextureRect.new()
+	im.texture=appearances[coat_id]
+	im.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	im.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	im.custom_minimum_size=Vector2(sz,sz)
+	im.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(im)
+	return im
+
 func setup(manager):
 	life=manager
 	layer=3
@@ -176,11 +198,34 @@ func setup(manager):
 	th.default_font=font
 	th.default_font_size=17
 	main.theme=th
-	var plaque=_panel(main,CREAM,26,7,5)
-	_at(plaque,0.,0.,30,27)
-	var row=_row(plaque,2)
-	badge=_button(row,"",open_page.bind("profile"),"cat",106,42,18)
+	main.add_child(contact)
+	for i in COATS.size():
+		var sprite=AtlasTexture.new()
+		sprite.atlas=PORTRAITS
+		sprite.region=Rect2((i%3)*160,(i/3)*160,160,160)
+		sprite.filter_clip=true
+		appearances.append(sprite)
+	var plaque=_panel(main,CREAM,31,7,5)
+	_at(plaque,0.,0.,27,24)
+	var row=_row(plaque,4)
+	badge=_button(row,"",open_page.bind("profile"),"",157,54,18)
+	var identity=_row(badge,10)
+	identity.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	identity.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	identity.offset_left=2
+	face_icon=_portrait(identity,life.state.coat,50)
+	var lines=_col(identity,0)
+	lines.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	lines.alignment=BoxContainer.ALIGNMENT_CENTER
+	name_label=_label(lines,life.state.name,18)
+	state_label=_label(lines,life.title,14,MUTED)
+	for mode in ["normal","hover","pressed"]:
+		badge.add_theme_stylebox_override(mode,_style(Color.TRANSPARENT if mode=="normal" else TINT,24,4,3))
 	badge.tooltip_text="猫咪档案  ·  Tab"
+	var divider=VSeparator.new()
+	row.add_child(divider)
+	divider.custom_minimum_size=Vector2(7,25)
+	divider.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	stamp=_button(row,"",cycle_day,"sun",92,42,16)
 	stamp.tooltip_text="切换时段"
 	rain=_button(row,"",request.emit.bind("rain"),"rain",42)
@@ -196,9 +241,9 @@ func setup(manager):
 		var btn=_button(nav,"",request.emit.bind(data[0]),data[0],45)
 		btn.tooltip_text=data[1]
 		if data[0]=="pause":pause=btn
-	mainbar=_panel(main,CREAM,24,9,8)
-	_at(mainbar,.5,1.,0,-28)
-	strip=_row(mainbar,4)
+	mainbar=_panel(main,CREAM,24,9,7)
+	_at(mainbar,.5,1.,0,-24)
+	strip=_row(mainbar,2)
 	for j in DOCK.size():
 		if j==3:
 			teaser=_button(strip,"逗猫棒",request.emit.bind("teaser"),"feather",70,69,15,true)
@@ -211,9 +256,11 @@ func setup(manager):
 		if j==6:
 			action_buttons["window"]=_button(strip,"看鸟",do_action.bind("window"),"window",70,69,15,true)
 			action_buttons.window.tooltip_text="跳上窗台，再按一次跳下来   ·  W"
-		if j in [4,8]:
+		if j in [2,4,8]:
 			var gap=VSeparator.new()
 			gap.add_theme_color_override("color",MUTED)
+			gap.custom_minimum_size=Vector2(9,34)
+			gap.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 			strip.add_child(gap)
 		if j>=8:continue
 		var b=_button(strip,TAGS[j],do_action.bind(DOCK[j]),DOCK[j],70,69,15,true)
@@ -223,6 +270,12 @@ func setup(manager):
 	sticker_btn.tooltip_text="选中后点猫身上的任意位置  ·  B"
 	hiss_btn=_button(strip,"哈气",do_action.bind("hiss"),"cat",70,69,15,true)
 	hiss_btn.tooltip_text="收起耳朵，露出小尖牙  ·  G"
+	action_buttons.pet.tooltip_text="轻点摸一下，按住猫咪拖动可顺毛   ·   2"
+	for item in strip.get_children():
+		if item is Button:
+			item.custom_minimum_size=Vector2(64,65)
+			item.add_theme_constant_override("icon_max_width",24)
+			item.add_theme_constant_override("v_separation",4)
 	controls=_panel(main,CREAM,22,12,6)
 	_at(controls,.5,1.,0,-135)
 	var tools=_row(controls,7)
@@ -250,7 +303,7 @@ func setup(manager):
 	life.message.connect(toast)
 	day_auto=life.state.get("auto_time",true)
 	refresh()
-	if life.state.visits<=1:toast("B 自由贴纸    ·    G 哈气    ·    按住 T 逗猫    ·    Tab 换猫",6.)
+	if life.state.visits<=1:toast("按住猫咪拖动顺毛    ·    B 贴纸    ·    按住 T 逗猫    ·    Tab 换猫",6.)
 
 func placement(on:bool):
 	placing=on
@@ -308,7 +361,10 @@ func refresh():
 	var s=life.state
 	update_paper(hovered)
 	action_buttons.window.text="下来" if life.in_perch_sequence() else "看鸟"
-	badge.text=s.name+"    ·    "+life.title
+	face_icon.texture=appearances[s.coat]
+	name_label.text=s.name
+	state_label.text=life.title
+	badge.custom_minimum_size.x=maxf(156.,74.+maxf(name_label.get_minimum_size().x,state_label.get_minimum_size().x))
 	rain.button_pressed=life.state.get("rain",false)
 	hiss_btn.add_theme_color_override("icon_normal_color",TERRA if life.action=="hiss" else INK)
 	stamp.text="%02d:%02d"%[int(s.hour),int(s.hour*60.)%60]
@@ -357,7 +413,7 @@ func open_page(page):
 	_line(drawer_content)
 	var sc=ScrollContainer.new()
 	drawer_content.add_child(sc)
-	sc.custom_minimum_size=Vector2(382,521)
+	sc.custom_minimum_size=Vector2(382,555)
 	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	var col=_col(sc,12)
 	col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -391,7 +447,14 @@ func _profile(col):
 	grid.add_theme_constant_override("v_separation",6)
 	var choices=ButtonGroup.new()
 	for j in COATS.size():
-		var b=_button(grid,COATS[j],set_coat.bind(j),"",116,42)
+		var b=_button(grid,COATS[j],set_coat.bind(j),"",116,86,15,true)
+		b.icon=appearances[j]
+		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width",50)
+		b.add_theme_constant_override("v_separation",1)
+		for m in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_hover_pressed_color"]:
+			b.add_theme_color_override(m,Color.WHITE)
 		if j==6:b.tooltip_text="以孟加拉猫的轮廓和斑纹调整小满的体型"
 		if j==7:b.tooltip_text="Mint 孟加拉猫全身网格，已重绑骨骼"
 		if j==8:b.tooltip_text="浅金虎斑，圆脸飞机耳，爱哈气  ·  G"
@@ -429,6 +492,7 @@ func _profile(col):
 func set_coat(j):
 	life.state.coat=j
 	life.cat.change_style(j)
+	refresh()
 	life.save_game()
 func set_trait(j):
 	life.state.trait=j
@@ -480,12 +544,13 @@ func _settings(col):
 	var row=_row(col)
 	_button(row,"照片目录",request.emit.bind("album"),"camera",154)
 	_button(row,"保存并退出",request.emit.bind("exit"),"save",172)
-	_label(col,"窗下   /   0.7     ·     进度会自动保存",14,TERRA)
+	_label(col,"按住猫咪拖动顺毛，拖动空白处转动镜头。按住 Shift 可从猫身上拖动转镜。",14,MUTED,true)
+	_label(col,"窗下   /   0.8     ·     进度会自动保存",14,TERRA)
 
 func set_film(on):
 	close()
 	minimal=on
 	for c in main.get_children():
-		if c!=toast_panel:c.visible=false if on else (c!=film_bar and c!=drawer)
+		if c!=toast_panel:c.visible=false if on else (c!=film_bar and c!=drawer and c!=contact)
 	film_bar.visible=on
 	if on:toast("拖动转镜  ·  右键平移  ·  滚轮缩放  ·  H 纯净画面",3.)
